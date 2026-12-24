@@ -1,0 +1,7 @@
+{
+  "A": ["phone", "mainEmail", "paymentApp", "chats", "sim", "cloudPhotos", "social", "passwordManager", "bank"],
+  "B": ["phone", "mainEmail", "paymentApp", "cloudPhotos", "chats", "social", "sim", "bank", "passwordManager"],
+  "C": ["phone", "mainEmail", "cloudPhotos", "paymentApp", "sim", "chats", "social", "bank", "passwordManager"],
+  "D": ["phone", "mainEmail", "paymentApp", "chats", "sim", "cloudPhotos", "social", "bank", "passwordManager"],
+  "E": ["mainEmail", "sim", "phone", "chats", "social", "paymentApp", "cloudPhotos", "bank", "passwordManager"]
+}

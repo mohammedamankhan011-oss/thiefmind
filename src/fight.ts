@@ -10,6 +10,7 @@ import {
   type Settings,
   type Statuses,
   type ThiefOption,
+  type View,
 } from "./types.js";
 
 export interface FightEvent {
@@ -82,6 +83,8 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
   const everTaken = new Set<ItemId>();
   const thiefTries = new Map<string, number>();
   const ownerTries = new Map<ItemId, number>();
+  const thiefFailed = new Set<string>();
+  const ownerFailed = new Set<string>();
   let statuses = Object.fromEntries(ITEM_IDS.map((id) => [id, "safe"])) as Statuses;
 
   if (settings.snatchedUnlocked && !autoLocked) {
@@ -105,6 +108,15 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
       : "";
   };
 
+  /** Only the owner locks items, so "locked" is exactly what the guardian's own moves achieved. */
+  const viewOf = (minute: number, mine: "taken" | "locked", tries: View["tries"], failed: View["failed"]): View => ({
+    minute,
+    phoneWasUnlocked: settings.snatchedUnlocked,
+    has: new Set(ITEM_IDS.filter((id) => statuses[id] === mine)),
+    tries,
+    failed,
+  });
+
   for (let minute = 0; minute <= length; minute++) {
     // 1. Finish moves. If both end in the same minute, the thief goes first.
     if (thiefMove?.endsAt === minute) {
@@ -115,12 +127,14 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
       const name = ITEM_NAMES[option.target];
       if (!isLinkOpen(link, statuses, settings)) {
         log(minute, "Thief", `is stopped: the way into ${name} was closed.`);
+        thiefFailed.add(option.linkId);
       } else if (lucky) {
         everTaken.add(option.target);
         const extra = setStatus(option.target, "taken");
         log(minute, "Thief", `succeeds. TAKEN: ${name}.${extra}`);
       } else {
         log(minute, "Thief", `fails to get ${name}.`);
+        thiefFailed.add(option.linkId);
       }
     }
     if (ownerMove?.endsAt === minute) {
@@ -134,6 +148,7 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
         log(minute, "Owner", `succeeds. ${wasTaken ? "WON BACK and LOCKED" : "LOCKED"}: ${ITEM_NAMES[target]}.`);
       } else {
         log(minute, "Owner", `fails to secure ${ITEM_NAMES[target]}.`);
+        ownerFailed.add(target);
       }
     }
 
@@ -156,7 +171,7 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
             (thiefTries.get(o.linkId) ?? 0) < CONFIG.fight.maxTriesPerThiefMove.value,
         );
       if (options.length) {
-        const option = thief.choose(options, thiefRng);
+        const option = thief.choose(options, thiefRng, viewOf(minute, "taken", thiefTries, thiefFailed));
         thiefTries.set(option.linkId, (thiefTries.get(option.linkId) ?? 0) + 1);
         thiefMove = { option, endsAt: minute + option.minutes };
         log(minute, "Thief", `${option.description}... (${option.minutes} min)`);
@@ -172,7 +187,7 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
         }))
         .filter((o) => minute + o.minutes <= length);
       if (options.length) {
-        const option = guardian.choose(options, guardianRng);
+        const option = guardian.choose(options, guardianRng, viewOf(minute, "locked", ownerTries, ownerFailed));
         ownerTries.set(option.target, option.attempts + 1);
         ownerMove = { option, endsAt: minute + option.minutes };
         log(minute, "Owner", `${option.description}... (${option.minutes} min)`);

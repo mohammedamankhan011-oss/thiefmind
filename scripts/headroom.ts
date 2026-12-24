@@ -10,15 +10,12 @@
 import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runFight } from "../src/fight.js";
+import { PEOPLE, UNLOCKED_SHARE, isUnlocked, nothingOn, type Person } from "../src/people.js";
 import { CHECKLIST, checklistGuardian, randomGuardian } from "../src/players.js";
 import { formatTable } from "../src/report.js";
 import { createRng, randomInt } from "../src/rng.js";
-import type { GuardianOption, ItemId, Player, Rng, Settings } from "../src/types.js";
-
-// ASSUMPTION: half of phones are snatched unlocked. This is a guess, not a fact.
-// Even seeds are unlocked and odd seeds are locked, so the split is exactly 50/50.
-const UNLOCKED_SHARE = 0.5;
-const isUnlocked = (seed: number) => seed % 2 === 0;
+import { mean, saved, seedsFrom, show, showSaved } from "../src/stats.js";
+import type { GuardianOption, ItemId, Player, Rng } from "../src/types.js";
 
 const FINAL_FIGHTS = 5000;
 const FIX_PRACTICE_FIGHTS = 4000;
@@ -26,28 +23,9 @@ const RANDOM_ORDERS = 300;
 const IMPROVEMENT_TRIES = 150;
 
 // Each stage has its own seeds, so no final fight is ever used for practice.
-const seedsFrom = (first: number, count: number) => Array.from({ length: count }, (_, i) => first + i);
 const ORDER_SEEDS = seedsFrom(1_000_000, 1000);
 const FIX_SEEDS = seedsFrom(2_000_000, FIX_PRACTICE_FIGHTS);
 const FINAL_SEEDS = seedsFrom(3_000_000, FINAL_FIGHTS);
-
-type Person = Omit<Settings, "snatchedUnlocked">;
-const nothingOn: Person = {
-  simPinOn: false,
-  previewsHidden: false,
-  theftProtectionOn: false,
-  codesBy: "sms",
-  bankExtraLock: false,
-};
-
-// Invented people, not real ones.
-const PEOPLE: { name: string; settings: Person }[] = [
-  { name: "A: nothing on", settings: nothingOn },
-  { name: "B: SIM PIN", settings: { ...nothingOn, simPinOn: true } },
-  { name: "C: codes by app", settings: { ...nothingOn, codesBy: "app" } },
-  { name: "D: bank lock", settings: { ...nothingOn, bankExtraLock: true } },
-  { name: "E: previews + theft", settings: { ...nothingOn, previewsHidden: true, theftProtectionOn: true } },
-];
 
 const FIXES: { name: string; change: Partial<Person>; isOn: (p: Person) => boolean }[] = [
   { name: "SIM PIN", change: { simPinOn: true }, isOn: (p) => p.simPinOn },
@@ -57,15 +35,6 @@ const FIXES: { name: string; change: Partial<Person>; isOn: (p: Person) => boole
   { name: "bank lock", change: { bankExtraLock: true }, isOn: (p) => p.bankExtraLock },
 ];
 type Fix = (typeof FIXES)[number];
-
-const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
-
-/** 95% margin of error for an average. */
-function margin(values: number[]): number {
-  const m = mean(values);
-  const variance = values.reduce((sum, v) => sum + (v - m) ** 2, 0) / (values.length - 1);
-  return 1.96 * Math.sqrt(variance / values.length);
-}
 
 function losses(person: Person, guardian: Player<GuardianOption>, seeds: number[]): number[] {
   return seeds.map(
@@ -191,11 +160,6 @@ function inOwnProcess<T extends TestName>(test: T, index: number): Promise<Retur
 }
 
 // ---------- Report ----------
-
-const show = (values: number[]) => `${mean(values).toFixed(1)} ±${margin(values).toFixed(1)}`;
-/** Points saved. Both sides use the same seeds, so we compare fight by fight. */
-const saved = (before: number[], after: number[]) => before.map((loss, i) => loss - after[i]!);
-const showSaved = (values: number[]) => `${mean(values) < 0 ? "" : "+"}${mean(values).toFixed(2)} ±${margin(values).toFixed(2)}`;
 
 async function main() {
   // Safety check: our order player, given the checklist's own order, must match the real checklist.

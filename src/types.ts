@@ -48,8 +48,20 @@ export interface GuardianOption {
 
 export type Rng = () => number;
 
-/** A player looks at its options and picks one. An AI can be plugged in here later. */
+/** What one side can know during a fight. Each side only ever sees its own view. */
+export interface View {
+  minute: number;
+  phoneWasUnlocked: boolean;
+  /** Guardian: items it has secured. Thief: items it controls right now. */
+  has: ReadonlySet<ItemId>;
+  /** How often this side started each of its own moves. */
+  tries: ReadonlyMap<string, number>;
+  /** Its own moves that failed at least once. */
+  failed: ReadonlySet<string>;
+}
+
+/** A player looks at its options and picks one. */
 export interface Player<Option> {
   name: string;
-  choose(options: readonly Option[], rng: Rng): Option;
+  choose(options: readonly Option[], rng: Rng, view?: View): Option;
 }

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/cli.ts",
+    "learn": "tsx scripts/learn.ts",
     "headroom": "tsx scripts/headroom.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
