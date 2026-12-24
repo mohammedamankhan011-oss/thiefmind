@@ -1,4 +1,4 @@
-# SnatchBack plan
+# ThiefMind plan
 
 ## The idea
 

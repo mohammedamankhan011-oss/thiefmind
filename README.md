@@ -1,4 +1,4 @@
-# SnatchBack
+# ThiefMind
 
 A safe, simulated fight between a phone thief and a guardian. It uses no real accounts or
 data. Almost every number is an assumption, so results are not predictions.

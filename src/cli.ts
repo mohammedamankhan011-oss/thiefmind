@@ -24,7 +24,7 @@ for (const word of process.argv.slice(2)) {
 const settings: Settings = PROFILES[profileName];
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
-console.log(`\nSNATCHBACK: a safe simulation with no real accounts or data`);
+console.log(`\nTHIEFMIND: a safe simulation with no real accounts or data`);
 console.log(`\nSettings (${profileName}):`);
 console.log(`  Snatched while unlocked: ${settings.snatchedUnlocked ? "yes" : "no"}`);
 console.log(`  SIM PIN: ${settings.simPinOn ? "on" : "off"}`);
