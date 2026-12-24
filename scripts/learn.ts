@@ -208,7 +208,8 @@ async function finalTest(learned: PersonLearned[]) {
     const kept = mine.filter((t) => t.kept);
     return [mine.length, kept.length, kept.filter((t) => t.source === "new plan").length].map(String);
   };
-  const proposals = turns.flatMap((t) => t.proposals);
+  const answered = turns.filter((t) => !t.skipped);
+  const proposals = answered.flatMap((t) => t.proposals);
   print("\n7. WHAT HAPPENED DURING LEARNING\n");
   print(
     formatTable(
@@ -223,6 +224,7 @@ async function finalTest(learned: PersonLearned[]) {
   );
   const tests = (list: typeof turns) => list.reduce((sum, t) => sum + t.tests, 0);
   print(`\nPlan tests used: AI with code ${tests(turns)}, code-only ${tests(codeTurns)}.`);
+  print(`AI turns with a real AI reply: ${answered.length} of ${turns.length}. In the others no AI call was left, so code plans were used.`);
   print(`AI plans rejected as invalid: ${proposals.filter((p) => p.problem).length} of ${proposals.length}.`);
 
   const a = overall(difference(own("lastNight"), simple));

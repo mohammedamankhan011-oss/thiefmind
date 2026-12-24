@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { CONFIG } from "./config.js";
 import { LINKS, thiefMoveCost } from "./graph.js";
 import { LEARNING, type Proposal, type Proposer, type Situation } from "./learn.js";
-import { MAX_MOVES, MOVE_IDS, type Side } from "./plan.js";
+import { MAX_MOVES, type Side } from "./plan.js";
 import type { Person } from "./people.js";
 import { ITEM_IDS } from "./types.js";
 
@@ -17,10 +17,11 @@ export const LIMITS = {
   callsPerPerson: 12,
   /** Measured from the end of one call to the start of the next. */
   waitMs: 16_000,
-  waitAfterErrorMs: 60_000,
+  /** Google was busy. A failed call still counts, so wait long before trying again. */
+  waitAfterErrorMs: 300_000,
 };
 
-/** Google said a limit is reached, or our own limit is. The run must stop, not retry. */
+/** Google said a limit is reached. The run must stop, not retry. */
 export class LimitReached extends Error {}
 
 // ---------- What each side is told ----------
@@ -106,55 +107,31 @@ Propose exactly ${LEARNING.proposals} new, clearly different plans that could be
 Also write one short lesson in plain words (at most 25 words) about what the results teach you, for your own memory.`;
 }
 
-export function replySchema(side: Side) {
-  const items = { type: "array", items: { type: "string", enum: [...ITEM_IDS] } };
-  const moveId = { type: "string", enum: [...MOVE_IDS[side]] };
-  const minute = { type: "integer", minimum: 0, maximum: 60 };
+/** Kept simple because Gemini refuses detailed schemas. validatePlan does the strict checking. */
+export function replySchema() {
+  const text = { type: "string" };
+  const names = { type: "array", items: text };
+  const conditions = {
+    type: "object",
+    properties: {
+      minuteAtLeast: { type: "integer" },
+      minuteBelow: { type: "integer" },
+      phoneWasUnlocked: { type: "boolean" },
+      has: names,
+      hasNot: names,
+      failed: names,
+    },
+  };
+  const move = { type: "object", required: ["move"], properties: { move: text, if: conditions } };
+  const plan = {
+    type: "object",
+    required: ["retry", "moves"],
+    properties: { retry: { type: "string", enum: ["now", "later"] }, moves: { type: "array", items: move } },
+  };
   return {
     type: "object",
-    additionalProperties: false,
     required: ["lesson", "plans"],
-    properties: {
-      lesson: { type: "string" },
-      plans: {
-        type: "array",
-        minItems: LEARNING.proposals,
-        maxItems: LEARNING.proposals,
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["retry", "moves"],
-          properties: {
-            retry: { type: "string", enum: ["now", "later"] },
-            moves: {
-              type: "array",
-              minItems: 1,
-              maxItems: MAX_MOVES,
-              items: {
-                type: "object",
-                additionalProperties: false,
-                required: ["move"],
-                properties: {
-                  move: moveId,
-                  if: {
-                    type: "object",
-                    additionalProperties: false,
-                    properties: {
-                      minuteAtLeast: minute,
-                      minuteBelow: minute,
-                      phoneWasUnlocked: { type: "boolean" },
-                      has: items,
-                      hasNot: items,
-                      failed: { type: "array", items: moveId },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
+    properties: { lesson: text, plans: { type: "array", items: plan } },
   };
 }
 
@@ -206,8 +183,12 @@ export class CarefulAi {
         if (existsSync(file)) {
           saved = JSON.parse(readFileSync(file, "utf8")) as SavedReply;
           if (saved.prompt !== prompt) throw new Error(`${file} was saved for a different question. The code or numbers changed.`);
+        } else if (this.outOfCalls(personKey)) {
+          // Never go over our own limits. Code plans fill this turn, and the results say so.
+          this.say(`${name}: no AI calls left, so code plans are used for this turn.`);
+          return { plans: [], skipped: true };
         } else {
-          saved = await this.call(personKey, name, prompt, replySchema(situation.side));
+          saved = await this.call(name, prompt, replySchema());
           writeFileSync(file, JSON.stringify(saved, null, 2) + "\n");
         }
         if (saved.text !== undefined) {
@@ -221,16 +202,19 @@ export class CarefulAi {
     };
   }
 
-  private async call(personKey: string, name: string, prompt: string, schema: object): Promise<SavedReply> {
+  private outOfCalls(personKey: string): boolean {
     const calls = this.calls();
-    if (calls.length >= LIMITS.totalCalls) throw new LimitReached(`Our own limit of ${LIMITS.totalCalls} AI calls is used up.`);
-    if (calls.filter((c) => c.includes(` ${personKey}-`)).length >= LIMITS.callsPerPerson) {
-      throw new LimitReached(`Our own limit of ${LIMITS.callsPerPerson} AI calls for person ${personKey} is used up.`);
-    }
+    return (
+      calls.length >= LIMITS.totalCalls ||
+      calls.filter((c) => c.includes(` ${personKey}-`)).length >= LIMITS.callsPerPerson
+    );
+  }
+
+  private async call(name: string, prompt: string, schema: object): Promise<SavedReply> {
     // Always wait first, even after a restart, so two calls can never be too close.
     await this.sleep(LIMITS.waitMs);
     appendFileSync(this.ledger, `${new Date().toISOString()} ${name}\n`);
-    this.say(`AI call ${calls.length + 1} of at most ${LIMITS.totalCalls}: ${name}`);
+    this.say(`AI call ${this.calls().length} of at most ${LIMITS.totalCalls}: ${name}`);
 
     let result: Awaited<ReturnType<Send>>;
     try {

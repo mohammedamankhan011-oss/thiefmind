@@ -127,6 +127,8 @@ export interface TurnRecord {
   checkBefore: number;
   checkAfter: number;
   lesson?: string;
+  /** True if no AI call was left, so code plans were used in an AI turn. */
+  skipped?: true;
 }
 
 /** Everything one side may use to think. It never contains the other side's plan or lessons. */
@@ -143,6 +145,7 @@ export interface Situation {
 export interface Proposal {
   plans: unknown[];
   lesson?: string;
+  skipped?: true;
 }
 export type Proposer = (situation: Situation) => Promise<Proposal>;
 export const noAi: Proposer = async () => ({ plans: [] });
@@ -225,6 +228,7 @@ export async function learn(person: Person, start: Plan, propose: Proposer, rng:
         round, side, proposals, currentScore: Math.abs(currentValue), tests, kept, source,
         checkBefore: Math.abs(before), checkAfter: Math.abs(after),
         ...(reply.lesson && { lesson: reply.lesson }),
+        ...(reply.skipped && { skipped: true as const }),
       });
     }
   }

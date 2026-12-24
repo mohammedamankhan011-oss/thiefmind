@@ -5,9 +5,9 @@
 A phone is stolen. A Thief AI and a Guardian AI fight over a safe, simulated copy of a
 person's digital life. The person learns their weakest points before a real theft.
 
-## Tonight: only the simulation
+## Part 1: the simulation (done)
 
-TypeScript and Vitest. No website, no AI and no database yet.
+TypeScript and Vitest. No website and no database.
 
 - [x] 1. New project with Vitest, git and this plan
 - [x] 2. Digital life as a graph: nine items, four states, and links between them
@@ -29,6 +29,11 @@ TypeScript and Vitest. No website, no AI and no database yet.
 | `src/fight.ts` | Runs one 60-minute fight |
 | `src/report.ts` | Runs many fights and formats the results |
 | `src/cli.ts` | Prints everything |
+| `src/people.ts` | The five invented people, and the 50/50 unlocked assumption |
+| `src/plan.ts` | Plans as checked JSON: ordered moves with simple conditions |
+| `src/learn.ts` | The learning loop, shared by AI with code and code-only |
+| `src/ai.ts` | What each AI is told, and slow, counted, saved AI calls |
+| `scripts/learn.ts` | Runs the learning and the final test |
 
 Item states:
 
@@ -39,6 +44,22 @@ Item states:
 
 The loss score adds up the importance of every item the thief ended up with. An item that
 was taken and then won back counts as half.
+
+## Part 2: learning (done)
+
+A thief and a guardian answer each other for 5 rounds. Each turn has 3 new plans and 96 small
+code changes. A winner is kept only if it also does better on separate practice fights. The
+guardian must do well against every strong thief found so far. Both versions start from last
+night's best order. The only difference is who writes the 3 new plans: Gemini or code.
+
+- A side sees only its own information, plans, results and lessons. See `View` in `src/types.ts`.
+- The guardian's score is half the average over all strong thieves and half the worst one.
+- The final test uses 5,000 new fights per person against 5 thieves that were never used in learning.
+  Each was built by code to hurt one of the five guardians.
+- AI limits: one call at a time, at least 16 seconds apart, 12 per person, 60 in total. If a person's calls
+  run out, code plans fill the turn. This happened in 5 of 50 turns, because Google was often busy.
+
+Full results: [data/results.txt](../data/results.txt). Replies: [data/ai](../data/ai).
 
 ## Simplifications
 
@@ -62,8 +83,7 @@ was taken and then won back counts as half.
 - Never add real instructions for bypassing locks or breaking into accounts.
 - Never ask for or store real personal data.
 
-## Later, not tonight
+## Later
 
-1. Let AI players choose moves through the `Player` interface in `src/types.ts`.
-2. Add a website that shows the fight and the person's weakest points.
-3. Add a database only if something needs saving.
+1. Add a website that shows the fight and the person's weakest points.
+2. Add a database only if something needs saving.

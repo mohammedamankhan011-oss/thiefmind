@@ -63,9 +63,10 @@ test("an unusable reply is saved and counted, then asked again", async () => {
 
 test("it can never pass 12 calls for one person or 60 in total", async () => {
   const { ai, sent } = setup(answer("not json"));
-  await expect(ai.proposer("A")(situation())).rejects.toThrow(LimitReached);
+  const skipped = { plans: [], skipped: true };
+  expect(await ai.proposer("A")(situation())).toEqual(skipped);
   expect(sent()).toBe(LIMITS.callsPerPerson);
-  for (const key of ["B", "C", "D", "E", "F"]) await expect(ai.proposer(key)(situation())).rejects.toThrow(LimitReached);
+  for (const key of ["B", "C", "D", "E", "F"]) expect(await ai.proposer(key)(situation())).toEqual(skipped);
   expect(sent()).toBe(60);
   expect(readFileSync(join(folder, "calls.log"), "utf8").trim().split("\n")).toHaveLength(60);
 });

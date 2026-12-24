@@ -28,3 +28,13 @@ To see how much a better action order or better fixes could help (takes about a 
 ```
 npm run headroom
 ```
+
+To run the learning test, where a smart thief and a guardian keep answering each other:
+
+```
+npm run learn
+```
+
+It takes about 30 minutes. The AI replies are saved in `data/ai`, so running it again needs no key and makes
+no new calls. If you change the simulation, the saved replies no longer fit and it stops with a message.
+The last results are in [data/results.txt](data/results.txt).

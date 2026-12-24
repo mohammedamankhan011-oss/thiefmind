@@ -1,0 +1,93 @@
+LEARNING TEST: what happens when the thief is smart and keeps changing?
+Loss is the percent of the digital life lost. Lower is better for the owner.
+5000 new fights per person, repeated against each of 5 held-out thieves.
+Each held-out thief was built by code to hurt one of the five guardians. None was used in learning.
+± is the 95% margin of error. ASSUMPTION: 50% of phones are snatched unlocked.
+
+1. MAIN RESULT: average loss against all held-out thieves
+
+  Person                  Random  Checklist  Last night's order  Code-only learning  AI with code
+  -------------------  ---------  ---------  ------------------  ------------------  ------------
+  A: nothing on        39.8 ±0.5  36.8 ±0.5           32.1 ±0.5           31.2 ±0.5     31.5 ±0.5
+  B: SIM PIN           34.8 ±0.6  33.6 ±0.6           27.4 ±0.6           27.2 ±0.6     27.3 ±0.6
+  C: codes by app      28.3 ±0.7  26.7 ±0.7           23.9 ±0.6           23.7 ±0.6     23.7 ±0.6
+  D: bank lock         38.4 ±0.5  36.2 ±0.5           30.4 ±0.4           29.4 ±0.4     29.4 ±0.4
+  E: previews + theft  31.9 ±0.5  30.7 ±0.5           24.1 ±0.5           24.1 ±0.5     24.1 ±0.5
+  AVERAGE              34.7 ±0.5  32.8 ±0.5           27.6 ±0.5           27.1 ±0.5     27.2 ±0.5
+
+2. HARDEST CASE: each guardian against the held-out thief built against it
+
+  Person                  Random  Checklist  Last night's order  Code-only learning  AI with code
+  -------------------  ---------  ---------  ------------------  ------------------  ------------
+  A: nothing on        40.3 ±0.5  37.4 ±0.6           32.8 ±0.6           31.5 ±0.6     32.0 ±0.6
+  B: SIM PIN           35.4 ±0.6  34.2 ±0.6           27.6 ±0.6           27.5 ±0.6     27.9 ±0.6
+  C: codes by app      29.1 ±0.7  27.7 ±0.7           24.6 ±0.7           24.6 ±0.7     24.2 ±0.7
+  D: bank lock         38.7 ±0.5  36.6 ±0.5           30.6 ±0.5           29.7 ±0.5     29.7 ±0.5
+  E: previews + theft  32.2 ±0.5  31.0 ±0.5           24.6 ±0.5           24.4 ±0.5     24.3 ±0.5
+  AVERAGE              35.2 ±0.5  33.4 ±0.5           28.0 ±0.5           27.5 ±0.5     27.6 ±0.5
+
+3. EASY CASE: against the old simple thief
+
+  Person                  Random  Checklist  Last night's order  Code-only learning  AI with code
+  -------------------  ---------  ---------  ------------------  ------------------  ------------
+  A: nothing on        40.3 ±0.5  36.8 ±0.5           30.4 ±0.5           29.5 ±0.5     29.9 ±0.5
+  B: SIM PIN           35.3 ±0.6  33.6 ±0.6           26.2 ±0.5           26.3 ±0.5     26.0 ±0.5
+  C: codes by app      28.7 ±0.7  26.8 ±0.7           21.9 ±0.6           22.0 ±0.6     22.0 ±0.6
+  D: bank lock         38.8 ±0.5  36.4 ±0.5           29.9 ±0.4           29.1 ±0.4     29.3 ±0.4
+  E: previews + theft  32.2 ±0.5  30.7 ±0.5           24.5 ±0.5           24.4 ±0.5     24.2 ±0.5
+  AVERAGE              35.1 ±0.5  32.9 ±0.5           26.6 ±0.4           26.3 ±0.4     26.3 ±0.4
+
+4. QUESTION A: extra loss for last night's order when the thief is smart, compared with the simple thief
+
+  Person               Held-out thief built against it  First AI + code thief  All held-out thieves
+  -------------------  -------------------------------  ---------------------  --------------------
+  A: nothing on                            +2.40 ±0.30            +0.39 ±0.21           +1.69 ±0.20
+  B: SIM PIN                               +1.48 ±0.34            +0.33 ±0.29           +1.27 ±0.19
+  C: codes by app                          +2.75 ±0.36            +2.12 ±0.33           +1.96 ±0.22
+  D: bank lock                             +0.67 ±0.20            +0.38 ±0.10           +0.48 ±0.11
+  E: previews + theft                      +0.10 ±0.15            +0.00 ±0.00           -0.37 ±0.10
+  AVERAGE                                  +1.48 ±0.19            +0.64 ±0.13           +1.01 ±0.12
+
+5. QUESTIONS B AND C: points saved by AI with code (minus means AI is worse), all held-out thieves
+
+  Person               vs checklist  vs last night's order  vs code-only
+  -------------------  ------------  ---------------------  ------------
+  A: nothing on         +5.33 ±0.30            +0.62 ±0.18   -0.23 ±0.07
+  B: SIM PIN            +6.32 ±0.26            +0.15 ±0.10   -0.08 ±0.10
+  C: codes by app       +2.95 ±0.21            +0.12 ±0.08   -0.04 ±0.08
+  D: bank lock          +6.78 ±0.27            +0.97 ±0.17   -0.03 ±0.10
+  E: previews + theft   +6.61 ±0.29            +0.02 ±0.20   +0.04 ±0.20
+  AVERAGE               +5.60 ±0.21            +0.38 ±0.09   -0.07 ±0.05
+
+6. LEARNING LUCK: the same code-only learning, run 5 times with different luck
+   (only the 3 held-out thieves that were not built against a learned guardian)
+
+  Guardian                Average loss
+  ----------------------  ------------
+  Code-only run 1 (main)     27.0 ±0.5
+  Code-only run 2            27.3 ±0.5
+  Code-only run 3            27.1 ±0.5
+  Code-only run 4            27.1 ±0.5
+  Code-only run 5            27.1 ±0.5
+  AI with code (1 run)       27.0 ±0.5
+
+7. WHAT HAPPENED DURING LEARNING
+
+                          Turns  Kept a plan  Kept one that began as a new plan
+  ----------------------  -----  -----------  ---------------------------------
+  AI with code, thief        25           15                                  0
+  AI with code, guardian     25           18                                  5
+  Code-only, thief           25           16                                  5
+  Code-only, guardian        25           19                                  4
+
+Plan tests used: AI with code 4950, code-only 4950.
+AI turns with a real AI reply: 45 of 50. In the others no AI call was left, so code plans were used.
+AI plans rejected as invalid: 0 of 135.
+
+8. ANSWERS (rules were fixed before the AI was run)
+
+A. Does a smart thief hurt last night's order? YES: +1.48 ±0.19 points more loss.
+B. Does AI with code beat the checklist by at least 3 points? YES: +5.60 ±0.21 points.
+C. Does AI with code match or beat code-only? It MATCHES it: -0.07 ±0.05 points. (Closer than 1 point counts as a match.)
+
+Margins cover luck in the fights only. They do not cover wrong assumptions or luck in learning.
