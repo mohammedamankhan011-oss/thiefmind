@@ -22,3 +22,9 @@ npm start 7 random safer
 - `risky` or `safer`: the example person's settings
 
 See [docs/PLAN.md](docs/PLAN.md) for the design and [src/config.ts](src/config.ts) for the numbers.
+
+To see how much a better action order or better fixes could help (takes about a minute):
+
+```
+npm run headroom
+```
