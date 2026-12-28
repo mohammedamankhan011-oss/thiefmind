@@ -178,3 +178,15 @@ summary{min-height:48px;display:flex;align-items:center;color:var(--main);font-w
  .band{padding:120px 5vw}#more h2{font-size:clamp(40px,3.8vw,58px)}.copy{gap:22px}.two-col{grid-template-columns:5fr 6fr;gap:7vw;align-items:start}.flip{align-items:center}.six{grid-template-columns:1fr 1fr}.log{padding:32px}.towers{gap:28px}.towers b{font-size:26px}.towers span{font-size:18px}.asked{padding-top:0}.last{padding:120px 5vw 48px}
 }
 @media(min-width:860px) and (max-width:1100px){.six{grid-template-columns:1fr}}
+/* Two futures at night. A lit room is in danger or taken, a closed one is safe, and a dark one is not reached yet. */
+.fnight{background:var(--night);color:#fff;border-radius:6px;padding:14px 10px 12px;overflow:hidden;display:grid;gap:8px}
+.fnight .fclock span{color:var(--mist)}.fh{overflow:visible}
+.fr .fb{fill:#17464f;stroke:none;transition:fill .4s}.fr text{fill:#fff}.fr .fi{stroke:#fff}.fr .fl{stroke:#fff}
+.fr.taken .fb{fill:var(--lamp)}.fr.taken text,.fr.danger text{fill:#0a2329}.fr.taken .ft{fill:#03141a}.ft .fe{stroke:var(--lamp);stroke-width:1.8}
+.fr.danger .fb{fill:#ffe9bd;stroke:#fff;stroke-width:3}.fr.danger .fi{stroke:#0a2329}
+.fr.safe .fb,.fr.back .fb{fill:#127681;stroke:#0f3942;stroke-width:2}.fr .fd{fill:#dcebea;stroke:none}
+/* Won back keeps the broken edge of a taken room, so it differs from safe without colour. */
+.fr.back .fb{stroke:#dcebea;stroke-dasharray:5 4}
+.fnews{color:#fff;min-height:3em}
+@media(max-width:380px){.fnight{padding:6px 2px 4px}.fnight .fpair{gap:8px}}
+@media(min-width:860px){.fnight{padding:20px 32px 18px}.fnews{min-height:1.5em}}

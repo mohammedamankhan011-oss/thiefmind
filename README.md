@@ -9,7 +9,28 @@ ThiefMind has two parts:
 - **A simulation** of a fight between a phone thief and a guardian. It uses no real accounts or data.
   Almost every number is an assumed value, so results are not predictions.
 
-You need [Node.js](https://nodejs.org) 22.9 or newer.
+![How ThiefMind works. Code hides secrets, Gemini reads the message, code checks the answer and the person confirms it. When a step fails, a Thief agent and a Guardian agent make a new plan, and code checks it, sends it back once or replaces it.](docs/architecture.png)
+
+## Try the agents in 2 minutes
+
+No account or key is needed on the live website.
+
+1. Tap **Start now** and type: `A man on a bike grabbed my Samsung 20 minutes ago while I was using the map.`
+2. Tap **Next**, check the facts, and tap **Next** again.
+3. Tap **It didn't work** and type: `It says my phone is switched off.`
+4. Tap **Change my plan**, then **How we decided**. It shows what the AI did and what code did.
+
+| To see | Open |
+|---|---|
+| The agents' loop and prompts | [web/guardian.js](web/guardian.js) |
+| The safety rules and the list of moves | [public/moves.js](public/moves.js) |
+| Retries, the backup model and time limits | [web/understand.js](web/understand.js) |
+| What we measured, with the bad results | [Reliability test](#reliability-test) |
+| What it cannot do | [Privacy limits](#privacy-limits) and [Find my phone, limits](#find-my-phone-beta-not-yet-tested-on-a-real-phone) |
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22 (22.12 or newer), 24 or 26.
 
 ## The website
 
@@ -142,7 +163,8 @@ them, only this feature is off.
 
 - The message is sent to Google Gemini when the person taps Next. "Skip AI" sends nothing to it. Google's own terms
   apply to what it receives.
-- After a failed step, the phone type, the steps done, the failed moves and any words typed there are sent too. We ask Google not to store the request.
+- After a failed step, the phone type, whether it was open or locked, the steps done, the failed moves and any words typed
+  there are sent too. We ask Google not to store the request.
 - Long numbers and anything that looks like a password, PIN or code are hidden before sending, and in the police
   complaint. This looks for patterns, mostly in English, so it can miss some. Never type secrets.
 - Our server code does not save or log messages. The message and progress stay in the browser tab until it is

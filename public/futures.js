@@ -50,21 +50,20 @@ export function spoken(minute, views) {
 
 const BOX = {phone:[14,172],sim:[106,172],bank:[14,100],email:[106,100]};
 function house(id, title, icons) {
-  const mark = (d, x, y) => `<svg class="fi" x="${x - 12}" y="${y}" width="24" height="24" viewBox="0 0 24 24">${icons[d]}</svg><svg class="fl" x="${x - 12}" y="${y}" width="24" height="24" viewBox="0 0 24 24">${icons.lock}</svg><g class="ft" transform="translate(${x} ${y + 23}) scale(.98)"><circle cy="-18" r="4.6"/><path d="M-8 1q0-13 8-13t8 13z"/></g>`;
+  const mark = (d, x, y) => `<svg class="fi" x="${x - 12}" y="${y}" width="24" height="24" viewBox="0 0 24 24">${icons[d]}</svg><svg class="fl" x="${x - 12}" y="${y}" width="24" height="24" viewBox="0 0 24 24">${icons.lock}</svg><g class="ft" transform="translate(${x} ${y + 23}) scale(.98)"><path d="M-9 1Q-9-10 0-11Q9-10 9 1Z"/><path d="M-6.500-9Q-7-22 0-22.500Q7-22 6.500-9Q0-5 -6.500-9Z"/><path class="fe" d="M-4-15h3M1-15h3"/></g>`;
   const words = (d, x, y) => `<text x="${x}" y="${y}">${d === "apps" ? "Other" : NAME[d]}</text><text class="fw" x="${x}" y="${y + 17}"></text>`;
   const rooms = DOOR_IDS.map((d) => {
     if (d === "apps") return `<g class="fr" data-door="apps"><path class="fb" d="M100 14L186 100H14Z"/>${mark(d, 100, 33)}${words(d, 100, 74)}</g>`;
     const [x, y] = BOX[d], hall = x < 100 ? 94 : 101;
     return `<g class="fr" data-door="${d}"><rect class="fb" x="${x}" y="${y}" width="80" height="72"/>${mark(d, x + 40, y + 5)}${words(d, x + 40, y + 46)}<rect class="fd" x="${hall}" y="${y + 8}" width="5" height="56" rx="1"/></g>`;
   }).join("");
-  return `<svg class="fh" id="house-${id}" viewBox="0 0 200 250" role="img" aria-label="${title}"><defs><pattern id="hatch-${id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#eef1f1"/><path d="M0 0V7" stroke="#c3cdce" stroke-width="3"/></pattern></defs>
-    <rect x="94" y="100" width="12" height="144" fill="#d9e7e8"/>${rooms}<path d="M0 244.5H200" stroke="#8fabad" stroke-width="1.5"/><path d="M4 103L100 8l96 95" fill="none" stroke="#0b5f66" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg class="fh" id="house-${id}" viewBox="0 0 200 250" role="img" aria-label="${title}"><path d="M8 244V101L100 14l92 87v143Z" fill="#1d5560"/>
+    <rect x="94" y="100" width="12" height="144" fill="#0f3942"/>${rooms}<path d="M-600 244.500H800" stroke="#2d6670" stroke-width="1.500"/><path d="M4 103L100 8l96 95" fill="none" stroke="#dcebea" stroke-width="8" stroke-linejoin="round"/></svg>`;
 }
-function drawHouse(svg, side, title, view, minute) {
+function drawHouse(svg, title, view, minute) {
   for (const door of DOOR_IDS) {
     const room = svg.querySelector(`[data-door=${door}]`), [kind, word] = doorLook(view[door]);
     room.setAttribute("class", `fr ${kind}`);
-    room.querySelector(".fb").style.fill = kind === "taken" ? `url(#hatch-${side})` : "";
     room.querySelector(".fw").textContent = word;
   }
   svg.setAttribute("aria-label", `${title}, minute ${minute}. ${DOOR_IDS.map((d) => `${NAME[d]}: ${doorLook(view[d])[1].toLowerCase() || "not reached"}`).join(". ")}.`);
@@ -96,8 +95,8 @@ export function openFutures(main, { lock, order, icons, icon }) {
   const open = lock !== "locked", doors = order || DOOR_IDS, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let ready = false, before = null, minute = 0, timer = 0, run = 0, got = null;
   main.innerHTML = `<h1 tabindex="-1">Two futures</h1><p class="fsay">One simulated theft, shown twice. ${PLEDGE}</p>
-    <p class="fclock"><b id="fmin">0</b><span>minutes after the theft</span></p>
-    <div class="fpair">${SIDES.map(([id, title]) => `<section><h2>${title}</h2>${house(id, title, icons)}<p class="fnews" id="news-${id}"></p></section>`).join("")}</div>
+    <div class="fnight"><p class="fclock"><b id="fmin">0</b><span>minutes after the theft</span></p>
+    <div class="fpair">${SIDES.map(([id, title]) => `<section><h2>${title}</h2>${house(id, title, icons)}<p class="fnews" id="news-${id}"></p></section>`).join("")}</div></div>
     <div class="fctl"><input type="range" id="fslide" min="0" max="${LENGTH}" value="0" step="1" aria-label="Minutes after the theft">${still ? "" : `<div class="pair"><button class="btn two" data-fplay></button><button class="btn two" data-freplay>Replay</button></div>`}</div>
     <p id="fend"></p>
     <section class="note fres"><h2>Average of ${THEFTS} simulated thefts</h2><div id="favg"></div><p><b>${PLEDGE}</b></p></section>
@@ -113,7 +112,7 @@ export function openFutures(main, { lock, order, icons, icon }) {
   function draw() {
     const v = views(), end = minute === LENGTH;
     $("#fmin").textContent = minute; $("#fslide").value = minute; $("#fslide").setAttribute("aria-valuetext", `${minute} minutes after the theft`);
-    for (const [id, title] of SIDES) { drawHouse($(`#house-${id}`), id, title, v[id], minute); $(`#news-${id}`).textContent = newsLine(got[id].news[minute], v[id]); }
+    for (const [id, title] of SIDES) { drawHouse($(`#house-${id}`), title, v[id], minute); $(`#news-${id}`).textContent = newsLine(got[id].news[minute], v[id]); }
     $("#fend").textContent = end ? exampleLine(got.sum.example) : "The result comes at minute 60.";
     if (!still) $("[data-fplay]").innerHTML = `${icon(playing() ? "pause" : "play")}${playing() ? "Pause" : "Play"}`;
   }
