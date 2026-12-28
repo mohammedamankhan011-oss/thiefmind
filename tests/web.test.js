@@ -81,6 +81,12 @@ describe("AI replies (fake)", () => {
     expect(await askJson(silent, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);
     expect(first.aborted).toBe(true);
   });
+  test("a silent first model is asked once more, because the backup can be slow", async () => {
+    const asked = [];
+    const send = async (_p, _s, _sig, model) => (asked.push(model), asked.length === 3 ? reply(CLEAR) : new Promise(() => {}));
+    expect(await askJson(send, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);
+    expect(asked).toEqual([MODEL, BACKUP_MODEL, MODEL]);
+  });
   test("a slow first model can still win if the backup fails", async () => {
     const slow = (_p, _s, _sig, model) => (model === MODEL ? new Promise((done) => setTimeout(done, 80, reply(CLEAR))) : Promise.resolve({ status: 404, body: "" }));
     expect(await askJson(slow, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);

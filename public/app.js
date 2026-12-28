@@ -35,7 +35,7 @@ const ASKS = ["ask1","ask2","ask3"];
 /* tried: failed moves and why. plan: the moves the agents chose. how: how the last plan was made. failing: the move that just failed.
    qs: the questions to ask. ai: what the AI read, or null. note: shown above the first question. */
 const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},via:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:"",noAI:false,
-  tried:[],plan:[],target:"",how:null,failing:""});
+  tried:[],plan:[],target:"",how:null,failing:"",story:null});
 let s = fresh();
 try { s = {...s,...JSON.parse(sessionStorage.getItem(KEY) || "{}")}; } catch {}
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
@@ -155,9 +155,15 @@ function drawSide() {
 const WAIT_MS = 8000;
 let reading = null;
 const stopReading = () => { reading?.abort(); reading = null; };
-function byHand(note, noAI = false) { stopReading(); s.noAI = noAI; s.ai = null; s.qs = [...ASKS]; s.note = note; go("ask1"); }
+/** A changed message is a new story, so nothing from the old one may stay: no answers, done steps or failed moves. */
+function newStory() {
+  if (s.story !== null && s.story !== s.text) s = {...fresh(),practice:s.practice,at:s.at,text:s.text};
+  s.story = s.text;
+}
+function byHand(note, noAI = false) { stopReading(); newStory(); s.noAI = noAI; s.ai = null; s.qs = [...ASKS]; s.note = note; go("ask1"); }
 async function read() {
   if (reading) return;
+  newStory();
   const text = hideSecrets(s.text.trim()).slice(0, MAX_TEXT);
   if (!text) return byHand("");
   s.noAI = false;
@@ -254,7 +260,7 @@ const told = () => hideSecrets(s.text.trim());
 function complaint() {
   const d = new Date(s.at || Date.now()), day = d.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}), time = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   const ok = ORDER.filter(i => s.done[i] === "yes");
-  return `To the police,\n\nI want to report a stolen phone.\n\nName: ____________\nPlace: ____________\nWhen: ${({now:"just before",hour:"in the hour before",today:"earlier on the day of",before:"the day before, or earlier than,"})[s.ago] || "before"} ${time}, ${day}\nPhone: ${s.kind === "iphone" ? "iPhone" : "Android"}, model ____________\nIMEI (on the box or receipt): ____________\n\nWhat happened: ${told() || "____________"}\n\nThe phone was ${({open:"unlocked",locked:"locked"})[s.lock] || "possibly unlocked"} when it was taken.\nWhat I have done: ${ok.map(i => i === "sim" ? safe(i) : safe(i).toLowerCase()).join(", ") || "nothing yet"}.\n\nPlease give me a complaint number for my bank.`;
+  return `To the police,\n\nI want to report a stolen phone.\n\nName: ____________\nPlace: ____________\nWhen: ${s.ago === "before" ? `before ${day} (add the date and time)` : s.ago === "today" ? `${day}, before ${time}` : `${({now:"just before",hour:"in the hour before"})[s.ago] || "before"} ${time}, ${day}`}\nPhone: ${s.kind === "iphone" ? "iPhone" : "Android"}, model ____________\nIMEI (on the box or receipt): ____________\n\nWhat happened: ${told() || "____________"}\n\nThe phone was ${({open:"unlocked",locked:"locked"})[s.lock] || "possibly unlocked"} when it was taken.\nWhat I have done: ${ok.map(i => i === "sim" ? safe(i) : safe(i).toLowerCase()).join(", ") || "nothing yet"}.\n\nPlease give me a complaint number for my bank.`;
 }
 const askHTML = (id) => { const a = ASK[id], n = s.qs.indexOf(id); return `${s.note && n === 0 ? `<div class="note">${s.note}</div>` : ""}<p class="mute">${n < 0 ? "Change your answer" : `Question ${n + 1} of ${s.qs.length}`}</p><h1 tabindex="-1">${a.q}</h1><div class="choice">${a.a.map(([v,t,h,ic]) => `<button data-pick="${v}" aria-pressed="${s[a.k] === v}">${icon(ic)}<div>${t}${h ? `<span>${h}</span>` : ""}</div></button>`).join("")}</div>`; };
 function stepHTML() {
@@ -309,7 +315,11 @@ document.addEventListener("click", (e) => {
     else if (at === "finish" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); go(now() ? "rescue" : "family"); }
     else go(at === "rescue" ? (s.helper ? "home" : s.qs.at(-1) || start()) : ASK[at] ? beforeAsk(at) : BACK[at] === "rescue" && !now() ? "finish" : BACK[at] || "home");
   }
-  else if (d.pick) { const id = document.body.dataset.screen; s[ASK[id].k] = d.pick; go(afterAsk(id)); }
+  else if (d.pick) {
+    const id = document.body.dataset.screen;
+    // The other phone type has other ways to lock it, so the phone step starts again. Other failures still count.
+    if (ASK[id].k === "kind" && s.kind && s.kind !== d.pick) { delete s.done.phone; delete s.via.phone; delete s.ai?.said.phone; Object.assign(s, {tried:s.tried.filter(x => MOVES[x.move].job !== "phone"),plan:[],target:"",how:null,now:"",past:[]}); }
+    s[ASK[id].k] = d.pick; go(afterAsk(id)); }
   else if ("read" in d) read();
   else if ("skip" in d) byHand("", true);
   else if (d.wrong) replan(d.wrong);

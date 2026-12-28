@@ -84,7 +84,8 @@ const canTryAgain = (status) => status >= 500 || status === 429;
 
 /**
  * Asks the first model. If it is slow, busy or lost, the backup model is asked too, and the first good reply wins.
- * The other request is then stopped. Logs only the model and status, never the message or the key.
+ * A silent first model is also asked once more, because it is usually faster than the backup.
+ * The other requests are then stopped. Logs only the model and status, never the message or the key.
  */
 function sendWithBackup(send, prompt, schema, signal, backupAfterMs) {
   return new Promise((resolve, reject) => {
@@ -104,7 +105,7 @@ function sendWithBackup(send, prompt, schema, signal, backupAfterMs) {
       if (!reply || canTryAgain(reply.status)) backup();
       if (!waiting) finish(resolve, reply ?? { status: 503, body: "" });
     };
-    const timer = setTimeout(backup, backupAfterMs);
+    const timer = setTimeout(() => { backup(); ask(MODEL); }, backupAfterMs);
     signal.addEventListener("abort", tooSlow, { once: true });
     ask(MODEL);
   });
