@@ -26,20 +26,41 @@ GEMINI_API_KEY=your-key
 
 ### What the AI does
 
-Google Gemini reads the answer to "What happened?" and fills in four things: the phone type, whether it was open
-or locked, how long ago it was taken, and which steps the person says are already done. The person can change every
-answer, and a step counts as done only after they tap Yes.
+**1. It reads the message.** Google Gemini reads the answer to "What happened?" and fills in the phone type, whether it
+was open or locked, how long ago it was taken, and which steps are already done. The person can change every answer, and
+a step counts as done only after they tap Yes.
+
+**2. Two agents change the plan when a step fails.** After "It didn't work" and a reason:
+
+```
+failed step + memory of every failed move
+        |
+   Thief agent      guesses what is in danger next (it never sees the owner's plan)
+        |
+   Guardian agent   reads the memory and that guess, and writes a new plan
+        |
+   Safety check     normal code tests the plan against the rules
+        |     \
+        |      broken rule: sent back to the Guardian once, with the reasons
+        |
+   new plan         or code's own plan, if the AI fails, is too slow or breaks the rules twice
+```
+
+"How we decided" on the page shows which parts were made by AI and which by code. The loop is in
+[web/guardian.js](web/guardian.js) and the rules are in [public/moves.js](public/moves.js).
 
 ### What normal code does
 
-Everything else. Code chooses the steps, their order, the links and the safety advice. It rejects any AI reply that
-is not on a fixed list, so words, links or phone numbers written by the AI are never shown. If the AI fails, is slow
-or is skipped, the website asks three questions instead.
+Code owns the list of possible moves, every word and link on the page, and the safety rules. Examples: never repeat a
+failed move, try to lock the phone before blocking the SIM, and block the SIM first when codes go to the stolen phone.
+The AI can only choose from the list and set the order. Words, links or phone numbers written by the AI are never shown.
+Without AI, the website asks three questions and code makes every plan.
 
 ### Privacy limits
 
 - The message is sent to Google Gemini when the person taps Next. "Skip AI" sends nothing to it. Google's own terms
-  apply to what it receives. We ask Google not to store the request.
+  apply to what it receives.
+- After a failed step, the phone type, the steps done, the failed moves and any words typed there are sent too. We ask Google not to store the request.
 - Long numbers and anything that looks like a password, PIN or code are hidden before sending, and in the police
   complaint. This looks for patterns, mostly in English, so it can miss some. Never type secrets.
 - Our server code does not save or log messages. The message and progress stay in the browser tab until it is
@@ -102,14 +123,16 @@ On Windows, if every test file fails to start, open the folder with a capital dr
 
 ## Credits
 
-- **AI in the project:** [Google Gemini](https://ai.google.dev), model `gemini-3.5-flash-lite`, for reading messages on the
-  website and suggesting plans in the learning test
-- **AI coding tools:** Claude Code by Anthropic helped build this project, including its code, tests and text
+- **AI in the project:** [Google Gemini](https://ai.google.dev), model `gemini-3.5-flash-lite`, for reading messages and
+  planning on the website, and suggesting plans in the learning test
+- **AI coding tools:** Claude and Claude Code by Anthropic helped build this project, including its code, tests and text
 - **Font:** [Figtree](https://github.com/erikdkennedy/figtree), copyright The Figtree Project Authors,
   [SIL Open Font License 1.1](https://openfontlicense.org)
 - **Runs on:** [Node.js](https://nodejs.org)
 - **Development tools:** [TypeScript](https://www.typescriptlang.org) (Apache 2.0), [tsx](https://tsx.is) (MIT),
   [Vitest](https://vitest.dev) (MIT) and [@types/node](https://www.npmjs.com/package/@types/node) (MIT)
-- **Safety information:** the Apple and Android help pages listed in [docs/PLAN.md](docs/PLAN.md)
+- **Safety information:** the Apple and Android help pages listed in [docs/PLAN.md](docs/PLAN.md), and
+  [Google, find a lost Android device](https://support.google.com/android/answer/6160491) and
+  [Apple, find a lost iPhone](https://support.apple.com/101593)
 
 The website itself uses no outside libraries.

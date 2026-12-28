@@ -74,43 +74,53 @@ export function geminiSender(key) {
 const SAYS_NOW = /(?<!\p{L})(?:now|just|minutes?|mins?|seconds?|secs?|moments?)(?!\p{L})/iu;
 const withoutGuess = (answer, text) => (answer?.time === "now" && !SAYS_NOW.test(text) ? { ...answer, time: "unknown" } : answer);
 
-/** Returns the checked answer, or null if the AI failed in any way. */
-export async function understand(text, send, timeoutMs = TIMEOUT_MS) {
-  const stop = new AbortController();
-  let timer;
-  const late = new Promise((_, reject) => {
-    timer = setTimeout(() => { stop.abort(); reject(new Error("too slow")); }, timeoutMs);
+/** Asks once and returns the parsed JSON, or null if anything goes wrong or the signal stops it. Shared by all agents. */
+export async function askJson(send, prompt, schema, signal) {
+  let give;
+  const stopped = new Promise((_, reject) => {
+    give = () => reject(new Error("too slow"));
+    signal.addEventListener("abort", give, { once: true });
   });
   try {
-    const { status, body } = await Promise.race([send(buildPrompt(hideSecrets(text)), replySchema(), stop.signal), late]);
+    if (signal.aborted) return null;
+    const { status, body } = await Promise.race([send(prompt, schema, signal), stopped]);
     if (status !== 200) return null;
-    const reply = JSON.parse(body);
-    const written = (reply.steps ?? [])
+    const written = (JSON.parse(body).steps ?? [])
       .filter((s) => s.type === "model_output")
       .flatMap((s) => s.content ?? [])
       .map((c) => (c.type === "text" ? (c.text ?? "") : ""))
       .join("");
-    return withoutGuess(checkAnswer(JSON.parse(written)), text);
+    return JSON.parse(written);
   } catch {
     return null;
+  } finally {
+    signal.removeEventListener("abort", give);
+  }
+}
+
+/** Returns the checked answer, or null if the AI failed in any way. */
+export async function understand(text, send, timeoutMs = TIMEOUT_MS) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), timeoutMs);
+  try {
+    return withoutGuess(checkAnswer(await askJson(send, buildPrompt(hideSecrets(text)), replySchema(), stop.signal)), text);
   } finally {
     clearTimeout(timer);
   }
 }
 
 /** A basic limit, kept in memory. On Vercel each running copy of the function counts on its own. */
-export function createLimiter(now = Date.now) {
+export function createLimiter(now = Date.now, limits = LIMITS) {
   const seen = new Map();
   let all = [];
   return (who) => {
     const time = now();
-    all = all.filter((t) => time - t < LIMITS.totalMs);
+    all = all.filter((t) => time - t < limits.totalMs);
     for (const [key, times] of seen) {
-      const recent = times.filter((t) => time - t < LIMITS.personMs);
+      const recent = times.filter((t) => time - t < limits.personMs);
       if (recent.length) seen.set(key, recent); else seen.delete(key);
     }
     const mine = seen.get(who) ?? [];
-    if (mine.length >= LIMITS.perPerson || all.length >= LIMITS.total) return false;
+    if (mine.length >= limits.perPerson || all.length >= limits.total) return false;
     seen.set(who, [...mine, time]);
     all.push(time);
     return true;
@@ -119,30 +129,53 @@ export function createLimiter(now = Date.now) {
 
 const json = (status, body) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
-/** getSend returns the function that calls the AI, or null if there is no key. */
-export function createHandler({ getSend, allow = createLimiter(), timeoutMs }) {
+/** The AI caller made from the key on the server, or null if there is no key. */
+export function sendFromKey() {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  return key ? geminiSender(key) : null;
+}
+
+const ERRORS = { 400: "bad_request", 413: "too_long" };
+
+/**
+ * The checks every AI function needs: same website, JSON, size and request limit.
+ * read(body) returns { input } or { status }. run(input, send) returns the answer, or null if the AI failed.
+ */
+export function createEndpoint({ getSend, allow, read, run }) {
   return async (request) => {
     const site = request.headers.get("sec-fetch-site");
     if (site && site !== "same-origin") return json(403, { error: "not_allowed" });
     if (!request.headers.get("content-type")?.startsWith("application/json")) return json(415, { error: "not_json" });
     if (Number(request.headers.get("content-length")) > MAX_BODY) return json(413, { error: "too_long" });
 
-    let text;
+    let got;
     try {
       const body = await request.text();
       if (body.length > MAX_BODY) return json(413, { error: "too_long" });
-      text = JSON.parse(body)?.text;
+      got = read(JSON.parse(body));
     } catch {
       return json(400, { error: "bad_request" });
     }
-    if (typeof text !== "string" || !text.trim()) return json(400, { error: "bad_request" });
-    if (text.length > MAX_TEXT) return json(413, { error: "too_long" });
+    if (got.status) return json(got.status, { error: ERRORS[got.status] });
 
-    const who = request.headers.get("x-real-ip") ?? "unknown";
-    if (!allow(who)) return json(429, { error: "too_many" });
+    if (!allow(request.headers.get("x-real-ip") ?? "unknown")) return json(429, { error: "too_many" });
     const send = getSend();
     if (!send) return json(503, { error: "no_ai" });
-    const answer = await understand(text.trim(), send, timeoutMs);
+    const answer = await run(got.input, send);
     return answer ? json(200, answer) : json(503, { error: "no_ai" });
   };
+}
+
+/** getSend returns the function that calls the AI, or null if there is no key. */
+export function createHandler({ getSend, allow = createLimiter(), timeoutMs }) {
+  return createEndpoint({
+    getSend,
+    allow,
+    read(body) {
+      const text = body?.text;
+      if (typeof text !== "string" || !text.trim()) return { status: 400 };
+      return text.length > MAX_TEXT ? { status: 413 } : { input: text.trim() };
+    },
+    run: (text, send) => understand(text, send, timeoutMs),
+  });
 }

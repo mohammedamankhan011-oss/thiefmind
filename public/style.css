@@ -86,3 +86,5 @@ dialog div.in{padding:22px 18px 18px;display:grid;gap:14px}dialog ol{display:gri
 /* Figtree, SIL Open Font License */
 @font-face{font-family:Figtree;font-weight:400 800;font-display:swap;src:url(/figtree.woff2) format("woff2")}
 .btn:disabled{opacity:.75;cursor:default}textarea:disabled{color:var(--mute)}
+.link{padding:6px 0;border:0;background:none;color:var(--main);font-weight:650;text-decoration:underline;min-height:48px;margin:-10px 0}
+h3{font-size:17px}

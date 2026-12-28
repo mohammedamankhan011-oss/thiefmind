@@ -141,7 +141,8 @@ describe("the function", () => {
 describe("the local server", () => {
   let server, url;
   beforeAll(async () => {
-    server = createSite(createHandler({ getSend: () => says(CLEAR) }));
+    const handler = createHandler({ getSend: () => says(CLEAR) });
+    server = createSite(handler, handler);
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
     url = `http://127.0.0.1:${server.address().port}`;
   });

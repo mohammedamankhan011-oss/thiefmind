@@ -1,8 +1,9 @@
 /* ThiefMind: help after a phone is stolen. Built from design/option-c.html.
    Progress stays in this browser tab, so a reload does not lose it.
-   Only "What happened?" is ever sent, and only when the person taps Next. "Skip AI" sends nothing.
-   The AI can only fill in answers. Code here chooses every step, link and piece of advice. */
+   "Skip AI" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
+   The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
 import { MAX_TEXT, checkAnswer, hideSecrets } from "./check.js";
+import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs } from "./moves.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ICON = {
@@ -25,11 +26,16 @@ const ORDER = ["phone","sim","bank","email","apps"];
 const LABEL = {phone:"Phone",sim:"SIM",bank:"Bank",email:"Email",apps:"Other apps"};
 const JOB = {phone:"Lock the phone",sim:"Block the SIM",bank:"Call the bank",email:"Protect the email",apps:"Protect other apps"};
 const SAFE = {phone:"Phone locked",sim:"SIM blocked",bank:"Bank told",email:"Email protected",apps:"Other apps protected"};
+/** A lock that waits for the phone to come online is not a locked phone, so we never call it that. */
+const safe = (i) => s.via[i] === "lock_wait" ? "Lock sent, waiting for the phone" : SAFE[i];
+const closed = (i) => s.done[i] === "yes" && s.via[i] !== "lock_wait";
 const helpLink = /^#help=([a-z,]+)&phone=(android|iphone)$/.exec(location.hash);
 const KEY = helpLink ? "thiefmind-helper" : "thiefmind-c";
 const ASKS = ["ask1","ask2","ask3"];
-/* qs: the questions to ask. ai: what the AI read, or null. note: shown above the first question. */
-const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},way:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:""});
+/* tried: failed moves and why. plan: the moves the agents chose. how: how the last plan was made. failing: the move that just failed.
+   qs: the questions to ask. ai: what the AI read, or null. note: shown above the first question. */
+const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},via:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:"",noAI:false,
+  tried:[],plan:[],target:"",how:null,failing:""});
 let s = fresh();
 try { s = {...s,...JSON.parse(sessionStorage.getItem(KEY) || "{}")}; } catch {}
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
@@ -39,8 +45,17 @@ if (helpLink) {
   save();
 }
 const mine = () => s.helper || ORDER.filter(i => !s.family.includes(i));
-const nextJob = () => mine().find(i => !s.done[i]) || "";
-const now = () => (s.now && !s.done[s.now] ? s.now : nextJob());
+const state = () => ({kind:s.kind,lock:s.lock || "unknown",jobs:mine(),done:ORDER.filter(i => s.done[i] === "yes"),tried:s.tried});
+/** The plan as it stands: the agents' moves that still make sense, then code's own for the rest. */
+function plan() {
+  const st = state(), open = openJobs(st).filter(i => !s.done[i]), code = codePlan(st);
+  const kept = s.plan.filter((m, n) => open.includes(MOVES[m].job) && movesFor(st, MOVES[m].job).includes(m) && s.plan.indexOf(m) === n);
+  const all = [...kept, ...code.filter(m => open.includes(MOVES[m].job) && !kept.some(k => MOVES[k].job === MOVES[m].job))];
+  return all.sort((a, b) => (MOVES[b].job === s.now) - (MOVES[a].job === s.now));
+}
+const move = () => plan()[0] || "";
+const nextJob = () => MOVES[move()]?.job || "";
+const now = nextJob;
 const ready = () => s.kind && s.lock && s.ago;
 const my = () => s.helper ? "their" : "your";
 
@@ -51,31 +66,39 @@ const since = () => ({now:"in the last few minutes",hour:"within the last hour",
 const their = () => s.helper ? "their" : "my";
 const simWords = () => `${stolen()} Please block the SIM card now, and stop anyone from moving ${their()} number to a new SIM.`;
 const bankWords = () => `${stolen()} It was taken ${since() || "recently"}. Please block ${their()} cards and mobile banking, and check for payments since then.${s.done.sim === "yes" ? "" : ` ${s.helper ? "Their" : "My"} SIM may still work, so please do not trust text codes.`}`;
+const TEXT_CODES = () => s.done.sim === "yes" ? "" : " Do not use text codes. The thief may see them.";
+/** The words for every move in moves.js. */
 const STEPS = {
-  phone:() => s.kind === "iphone" ? [
-    {t:`Lock ${my()} iPhone`,b:"Sign in and choose the iPhone. Turn on Lost Mode. If it asks for a code, tap \u201cFind Devices\u201d instead.",act:OPEN("icloud.com/find")},
-    {t:"Try a family iPhone",b:"Open the Find My app on it, or use this link there. Choose the lost iPhone and turn on Lost Mode.",act:OPEN("icloud.com/find")},
-  ] : [
-    {t:`Lock ${my()} phone`,b:`Type ${my()} phone number on Google\u2019s page. Do this before you block the SIM. It needs a working SIM.`,act:OPEN("android.com/lock")},
-    {t:"Lock it another way",b:`Sign in with ${my()} Google account. Choose the phone, then tap \u201cMark as lost\u201d.`,act:OPEN("android.com/find")},
-  ],
-  sim:() => [
-    {t:`Block ${my()} SIM`,b:(s.done.phone === "no" ? "The phone may still be open, so this matters now. " : "This stops calls and text codes. ") + "Call the phone company. Find its number on its official website.",act:{label:"See what to say",sheet:"sim",ico:"call"}},
-    {t:"Ask online or in a shop",b:"Use the chat on the phone company\u2019s official website, or go to its nearest shop. Take your ID.",act:{label:"See what to say",sheet:"sim",ico:"call"}},
-  ],
-  bank:() => [
-    {t:`Call ${my()} bank`,b:"Ask them to block the cards and mobile banking. We will show you the words to say.",act:{label:"See what to say",go:"bank",ico:"call"}},
-    {t:"Reach the bank another way",b:"Try the number on the back of the card, or go to a branch. Say \u201cstolen phone\u201d first.",act:{label:"See what to say",go:"bank",ico:"call"}},
-  ],
-  email:() => [
-    {t:`Protect ${my()} email`,b:`Change the password on the email\u2019s own website. Then sign the stolen phone out.${s.done.sim === "yes" ? "" : " Do not use text codes. The thief may see them."}`,act:{label:"Show me how",sheet:"email",ico:"email"}},
-    {t:"Recover the email",b:"On the email\u2019s sign-in page, tap \u201cForgot password\u201d. Choose a backup email, not a text message.",act:{label:"Show me how",sheet:"recover",ico:"email"}},
-  ],
-  apps:() => [
-    {t:"Protect other apps",b:`Start with payment apps. Then do chats, photos and social media.${s.done.email === "yes" ? "" : " The email may still be open, so check these today."}`,act:{label:"Show me the list",sheet:"apps",ico:"apps"}},
-    {t:"Ask each app for help",b:"Open the app\u2019s official website. Look for \u201cHelp\u201d, then \u201cstolen phone\u201d or \u201chacked account\u201d.",act:{label:"Show me the list",sheet:"apps",ico:"apps"}},
-  ],
+  lock_wait:() => ({t:"Let the lock wait",b:`Did you send the lock on the page? Then it waits, and works when the phone is online again. Tap Done and go on.`,act:OPEN(s.kind === "iphone" ? "icloud.com/find" : "android.com/find")}),
+  lock_number:() => ({t:`Lock ${my()} phone`,b:`Type ${my()} phone number on Google\u2019s page. Do this before you block the SIM. It needs a working SIM.`,act:OPEN("android.com/lock")}),
+  lock_account:() => ({t:s.tried.length ? "Lock it another way" : `Lock ${my()} phone`,b:`Sign in with ${my()} Google account. Choose the phone, then tap \u201cMark as lost\u201d.`,act:OPEN("android.com/find")}),
+  lock_signed_in:() => ({t:"Use a device that is signed in",b:`Find a computer or tablet that already uses ${my()} Google account. Open this page there and tap \u201cMark as lost\u201d.`,act:OPEN("android.com/find")}),
+  lost_web:() => ({t:`Lock ${my()} iPhone`,b:"Sign in and choose the iPhone. Turn on Lost Mode. If it asks for a code, tap \u201cFind Devices\u201d instead.",act:OPEN("icloud.com/find")}),
+  lost_family:() => ({t:"Try a family iPhone",b:"Open the Find My app on it, or use this link there. Choose the lost iPhone and turn on Lost Mode.",act:OPEN("icloud.com/find")}),
+  sim_call:() => ({t:`Block ${my()} SIM`,b:(s.done.phone === "no" ? "The phone may still be open, so this matters now. " : "This stops calls and text codes. ") + "Call the phone company. Find its number on its official website.",act:{label:"See what to say",sheet:"sim",ico:"call"}}),
+  sim_online:() => ({t:"Block the SIM online",b:"Use the chat or account page on the phone company\u2019s official website.",act:{label:"See what to say",sheet:"sim",ico:"call"}}),
+  sim_shop:() => ({t:"Go to the phone shop",b:"Go to the phone company\u2019s nearest shop with ID. Ask for a new SIM too, so codes come to you again.",act:{label:"See what to say",sheet:"sim",ico:"call"}}),
+  bank_call:() => ({t:`Call ${my()} bank`,b:"Ask them to block the cards and mobile banking. We will show you the words to say.",act:{label:"See what to say",go:"bank",ico:"call"}}),
+  bank_online:() => ({t:"Block the cards online",b:"Open the bank\u2019s official website on this device. Look for \u201cblock card\u201d or \u201clost card\u201d. Do not save the password here.",act:{label:"See what to say",go:"bank",ico:"call"}}),
+  bank_branch:() => ({t:"Go to the bank",b:"Go to the nearest branch with ID. Say \u201cstolen phone\u201d first.",act:{label:"See what to say",go:"bank",ico:"call"}}),
+  email_password:() => ({t:`Protect ${my()} email`,b:`Change the password on the email\u2019s own website. Then sign the stolen phone out.${TEXT_CODES()}`,act:{label:"Show me how",sheet:"email",ico:"email"}}),
+  email_device:() => ({t:"Use a device that is signed in",b:`Find a computer or tablet where ${my()} email is already open. Change the password there and sign the stolen phone out.`,act:{label:"Show me how",sheet:"email",ico:"email"}}),
+  email_recover:() => ({t:"Recover the email",b:"On the email\u2019s sign-in page, tap \u201cForgot password\u201d. Choose a backup email, not a text message.",act:{label:"Show me how",sheet:"recover",ico:"email"}}),
+  apps_password:() => ({t:"Protect other apps",b:`Start with payment apps. Then do chats, photos and social media.${s.done.email === "yes" ? "" : " The email may still be open, so check these today."}`,act:{label:"Show me the list",sheet:"apps",ico:"apps"}}),
+  apps_help:() => ({t:"Ask each app for help",b:"Open the app\u2019s official website. Look for \u201cHelp\u201d, then \u201cstolen phone\u201d or \u201chacked account\u201d.",act:{label:"Show me the list",sheet:"apps",ico:"apps"}}),
 };
+const WRONG = {offline:"The phone is off or has no internet",no_signin:"I can\u2019t sign in",not_setup:"The page said no",no_answer:"Nobody answered",needs_proof:"They want ID I don\u2019t have",code_lost:"The code goes to the stolen phone",locked_out:"The password doesn\u2019t work",other:"Something else"};
+/** Why the plan looks like this. Written by code from facts, so it can never be an AI invention. */
+function why() {
+  const last = s.tried.at(-1), first = nextJob();
+  if (!last || !first) return "";
+  const job = MOVES[last.move].job, name = LABEL[job].toLowerCase();
+  if (s.done[job] === "no") return `We have no other way for the ${name} now. It stays on your list. Do this next.`;
+  if (first === job) return last.problem === "offline" ? "The phone is offline, so the lock has to wait." : "That way did not work. Here is another way.";
+  if (last.problem === "code_lost" && first === "sim") return "Codes go to the stolen phone, so block the SIM first.";
+  if (last.problem === "no_answer") return `Don\u2019t lose time waiting. Do this now, then we go back to the ${name}.`;
+  return s.target === first ? `The thief may try this next, so we moved it up. Then we go back to the ${name}.` : `Do this first. Then we go back to the ${name}.`;
+}
 const list = (a) => `<ol>${a.map(x => `<li><span>${x}</span></li>`).join("")}</ol>`;
 const words = (t) => `<div class="say"><b>Say this</b><p>${esc(t)}</p><button data-copy="${esc(t)}">${icon("copy")}<span>Copy</span></button></div>`;
 const SHEETS = {
@@ -84,6 +107,11 @@ const SHEETS = {
   recover:() => ["Recover the email",list(["Go to the email\u2019s own sign-in page.","Tap \u201cForgot password\u201d.","Choose a backup email or a trusted device.","If nothing works, tell the bank not to trust that email."])],
   apps:() => ["Do these in order",list(["Payment and shopping apps","Chat apps. Warn friends not to send money.","Photos and cloud storage","Social media","Saved passwords"]) + "<p class=\"mute\">On each official website, change the password and sign out the stolen phone.</p>"],
   practice:(label) => ["This is practice",`<p>In a real emergency, this button would do this: <b>${esc(label)}</b>.</p><p>Close this, then tap Done.</p>`],
+  how:() => { const h = s.how, ai = (x) => x === "ai" ? "AI" : "Code"; return ["How we changed the plan",`<ul class="rows">
+    <li>${icon("open")}<span>Thief agent (${ai(h.thiefBy)})<small>Its guess: the thief tries the ${LABEL[h.target].toLowerCase()} next.</small></span></li>
+    <li>${icon("lock")}<span>Guardian agent (${ai(h.planBy)})<small>${h.planBy === "ai" ? "It remembered what failed and wrote a new plan." : "The AI was not used or did not give a safe plan, so code made it."}</small></span></li>
+    <li>${icon("check")}<span>Safety check (Code)<small>${h.fixes ? `It sent back ${h.fixes} unsafe ${h.fixes > 1 ? "plans" : "plan"}. This one follows every rule.` : "The plan follows every rule."}</small></span></li></ul>
+    <h3>Your plan now</h3>${list(plan().map(m => esc(STEPS[m]().t)))}`]; },
   call:() => ["Find the right number","<p>Look on the back of the card, or on the bank\u2019s official website.</p><p>Do not use a number from a message, an advert or a search result.</p>"],
 };
 function sheet(name, label) {
@@ -107,37 +135,32 @@ const houseSVG = () => {
     <path d="M10 98L160 7l150 91" fill="none" stroke="#0b5f66" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
     <g id="person"><circle cy="-31" r="6"/><path d="M-8-13q0-10 8-10t8 10v3h-3v10h-4v-8h-2v8h-4v-10h-3z"/></g></svg>`;
 };
-/** The door the thief is most likely to try next. */
-function target() {
-  if (s.helper) return now();
-  const shut = (i) => s.done[i] === "yes";
-  if (!shut("phone") && s.lock === "locked" && !s.done.phone) return "phone";
-  if (!shut("phone") && s.lock && !shut("email")) return "email";
-  return ORDER.find(i => i !== "phone" && !shut(i)) || (shut("phone") ? "" : "phone");
-}
+/** The door the thief is most likely to try next: the Thief agent's guess, or code's. */
+const target = () => s.helper ? now() : s.target && s.done[s.target] !== "yes" ? s.target : codeTarget({...state(),jobs:ORDER});
 const THREAT = {phone:"The thief may try to open the phone next.",sim:() => `The thief may try ${my()} SIM next.`,bank:() => `The thief may try ${my()} bank next.`,email:() => `The thief may try ${my()} email next.`,apps:() => `The thief may try ${my()} other apps next.`};
 function drawSide() {
-  const home = document.body.dataset.screen === "home" || !(ready() || s.helper), t = home ? "" : target(), left = ORDER.filter(i => s.done[i] !== "yes");
-  for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${!home && s.done[i] === "yes" ? "safe" : ""} ${t === i ? "next" : ""} ${s.family.includes(i) ? "help" : ""}`);
+  const home = document.body.dataset.screen === "home" || !(ready() || s.helper), t = home ? "" : target(), left = ORDER.filter(i => !closed(i));
+  for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${!home && closed(i) ? "safe" : ""} ${t === i ? "next" : ""} ${s.family.includes(i) ? "help" : ""}`);
   const p = home ? [8,204] : !t ? [310,204] : t === "apps" ? [160,148] : [ROOM[t][1] < 0 ? 149 : 171, FLOOR[ROOM[t][0]]];
   $("#person").style.transform = `translate(${p[0]}px,${p[1]}px)`; $("#person").style.opacity = !home && !t ? .25 : 1;
   const [f,side] = ROOM[t] || [];
   $("#mark").setAttribute("d", !t ? "" : side ? `M${side < 0 ? 26 : 186} ${FLOOR[f]-54}h108v52h-108z` : "M160 21L268 90H52Z");
-  const w = THREAT[t], line = home ? "Close the doors before the thief gets in." : !left.length ? "Every door is closed." : typeof w === "function" ? w() : w;
+  const w = THREAT[t], line = home ? "Close the doors before the thief gets in." : !left.length ? "Every door is closed." : typeof w === "function" ? w() : w || "Watch for the phone to come online.";
   if ($("#line").textContent !== line) $("#line").textContent = line;
   const cur = now(), on = document.body.dataset.screen === "rescue" || document.body.dataset.screen === "bank";
-  $(".steps").innerHTML = ORDER.map(i => `<li class="${s.done[i] === "yes" ? "safe" : on && i === cur ? "now" : ""}">${LABEL[i]}<small>${s.done[i] === "yes" ? "Safe" : s.done[i] === "no" ? "Still open" : s.family.includes(i) || (s.helper && !s.helper.includes(i)) ? "Family" : on && i === cur ? "Now" : "Waiting"}</small></li>`).join("");
+  $(".steps").innerHTML = ORDER.map(i => `<li class="${closed(i) ? "safe" : on && i === cur ? "now" : ""}">${LABEL[i]}<small>${closed(i) ? "Safe" : s.done[i] === "yes" ? "Lock sent" : s.done[i] === "no" ? "Still open" : s.family.includes(i) || (s.helper && !s.helper.includes(i)) ? "Family" : on && i === cur ? "Now" : "Waiting"}</small></li>`).join("");
 }
 
 /* ---------- Reading the message with AI. If anything goes wrong, the 3 questions still work. ---------- */
 const WAIT_MS = 8000;
 let reading = null;
 const stopReading = () => { reading?.abort(); reading = null; };
-function byHand(note) { stopReading(); s.ai = null; s.qs = [...ASKS]; s.note = note; go("ask1"); }
+function byHand(note, noAI = false) { stopReading(); s.noAI = noAI; s.ai = null; s.qs = [...ASKS]; s.note = note; go("ask1"); }
 async function read() {
   if (reading) return;
   const text = hideSecrets(s.text.trim()).slice(0, MAX_TEXT);
   if (!text) return byHand("");
+  s.noAI = false;
   if (s.ai?.text === s.text) return go("understood");
   const mine = reading = new AbortController(), timer = setTimeout(() => mine.abort(), WAIT_MS);
   $("[data-read]").disabled = $("#text").disabled = true; $("[data-read]").textContent = "Reading your message\u2026";
@@ -159,13 +182,40 @@ async function read() {
   go("understood");
 }
 
+/* ---------- A step failed: the agents change the plan. If they can't, code does. ---------- */
+const useAI = () => !s.noAI && !s.helper;
+let planning = null;
+async function replan(problem, note = "") {
+  if (planning || !MOVES[s.failing]) return;
+  remember();
+  const job = MOVES[s.failing].job;
+  s.tried.push({move:s.failing,problem}); s.now = ""; s.failing = "";
+  const st = state();
+  let got = null;
+  if (useAI() && openJobs(st).length) {
+    const mine = planning = new AbortController(), timer = setTimeout(() => mine.abort(), WAIT_MS);
+    $("main").innerHTML = `<h1 tabindex="-1">Changing your plan\u2026</h1><p>Two AI agents are checking what the thief may do and what you can do now.</p><div class="end"><button class="btn two" data-nowait>Don\u2019t wait</button></div>`;
+    $("main h1").focus({preventScroll:true}); $("#top").innerHTML = "<span></span><span></span><span></span>";
+    try {
+      const r = await fetch("/api/guardian", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({state:st,note:hideSecrets(note.trim()).slice(0, 200)}),signal:mine.signal});
+      if (r.ok) got = checkGuardian(await r.json(), st);
+    } catch {}
+    clearTimeout(timer); planning = null;
+  }
+  got ||= {target:codeTarget(st),problem,plan:codePlan(st),thiefBy:"code",planBy:"code",fixes:0};
+  s.tried.at(-1).problem = got.problem;
+  s.plan = got.plan; s.target = got.target; s.how = got;
+  if (!openJobs(state()).includes(job)) s.done[job] = "no";
+  go(nextJob() ? "rescue" : "finish");
+}
+
 /* ---------- Screens ---------- */
 const ASK = {
   ask1:{k:"kind",q:"Which phone was stolen?",a:[["android","Android","Samsung, Google, Xiaomi and most others","phone"],["iphone","iPhone","Made by Apple","phone"]]},
   ask2:{k:"lock",q:"Was it open or locked?",a:[["open","Open","The screen was on and in use","unlock"],["locked","Locked","The screen was off or locked","lock"],["unknown","I\u2019m not sure","","help"]]},
   ask3:{k:"ago",q:"How long ago?",a:[["now","Just now","","clock"],["hour","Less than an hour ago","","clock"],["today","Earlier today","","clock"],["before","Yesterday or before","","clock"]]},
 };
-const BACK = {tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue"};
+const BACK = {tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue",wrong:"rescue"};
 const start = () => s.ai ? "understood" : "tell";
 const afterAsk = (id) => s.qs.includes(id) ? s.qs[s.qs.indexOf(id) + 1] || "rescue" : start();
 const beforeAsk = (id) => s.qs[s.qs.indexOf(id) - 1] || start();
@@ -181,16 +231,18 @@ const SCREEN = {
     ${s.ai.done.length ? `<section class="sect"><h2>Did you already do this?</h2><p class="mute">Tap Yes only if you are sure. If not, the step stays on your list.</p><ul class="rows">${s.ai.done.map(i => `<li>${icon(i)}<span>${SAFE[i]}</span><div class="who" role="group" aria-label="${SAFE[i]}?">${["yes","no"].map(v => `<button data-claim="${i}" data-did="${v}" aria-pressed="${s.ai.said[i] === v}">${v === "yes" ? "Yes" : "No"}</button>`).join("")}</div></li>`).join("")}</ul></section>` : ""}
     <div class="end">${s.qs.length ? `<p class="mute">${s.qs.length > 1 ? `Next, ${s.qs.length} short questions.` : "Next, one short question."}</p>` : ""}<button class="btn" data-go="${s.qs[0] || "rescue"}">Next</button></div>`; },
   bank:() => `<h1 tabindex="-1">Call ${my()} bank</h1><button class="btn" data-sheet="call">${icon("call")}Find the bank\u2019s number</button>${words(bankWords())}<div class="pair"><button class="btn two" data-done="bank">${icon("check")}Done</button><button class="btn two" data-fail="bank">It didn\u2019t work</button></div>`,
+  wrong:() => { const list = PROBLEMS[MOVES[s.failing].job].filter(p => p !== "other" || !useAI()); return `<h1 tabindex="-1">What went wrong?</h1><div class="choice">${list.map(p => `<button data-wrong="${p}">${icon("open")}<div>${WRONG[p]}</div></button>`).join("")}</div>
+    ${useAI() ? `<label for="note">Or tell us in your words<textarea id="note" rows="2" maxlength="200"></textarea></label><p class="mute">Google Gemini reads this to change your plan. Never type a password, PIN or code.</p><button class="btn two" data-other>Change my plan</button>` : ""}`; },
   family:() => { const left = ORDER.filter(i => !s.done[i]); return `<h1 tabindex="-1">Share the steps</h1><p>Choose who does each step. Then send one link to your family.</p>
     <ul class="rows">${left.map(i => `<li>${icon(i)}<span>${JOB[i]}${i === "sim" && !s.done.phone ? "<small>After the phone is locked</small>" : i === "phone" ? "<small>You do this first</small>" : ""}</span>${i === "phone" || (i === "sim" && !s.done.phone) ? "" : `<div class="who" role="group" aria-label="Who will ${JOB[i].toLowerCase()}?"><button data-who="me" data-i="${i}" aria-pressed="${!s.family.includes(i)}">Me</button><button data-who="family" data-i="${i}" aria-pressed="${s.family.includes(i)}">Family</button></div>`}</li>`).join("") || "<li><span>No steps are left to share.</span></li>"}</ul>
     <p class="mute">The link holds only the step names and the phone type. Ask your family to call you when they finish.</p><div class="end"><button class="btn" data-share>${icon("family")}<span>Share link</span></button><button class="btn two" data-go="${nextJob() ? "rescue" : "finish"}">Back to my steps</button></div>`; },
   finish:() => {
     const ids = s.helper || ORDER, ok = ids.filter(i => s.done[i] === "yes"), fam = ids.filter(i => s.family.includes(i) && !s.done[i]), open = ids.filter(i => s.done[i] !== "yes" && !fam.includes(i));
     return `<h1 tabindex="-1">${open.length || fam.length ? "You did well. Here is what is left." : "You did well. Your main steps are done."}</h1>
-    <section class="sect"><h2>What you marked as done</h2><ul class="rows">${ok.map(i => `<li>${icon("check")}<span>${SAFE[i]}</span></li>`).join("") || "<li><span>Nothing yet.</span></li>"}</ul></section>
+    <section class="sect"><h2>What you marked as done</h2><ul class="rows">${ok.map(i => `<li>${icon("check")}<span>${safe(i)}</span></li>`).join("") || "<li><span>Nothing yet.</span></li>"}</ul></section>
     ${open.length ? `<section class="sect"><h2>What is still open</h2><ul class="rows">${open.map(i => `<li class="open">${icon("open")}<span>${JOB[i]}</span><button data-retry="${i}">Try again</button></li>`).join("")}</ul></section>` : ""}
     ${fam.length ? `<section class="sect"><h2>With your family</h2><ul class="rows">${fam.map(i => `<li class="open">${icon("family")}<span>${JOB[i]}</span><button data-famdone="${i}">Done</button></li>`).join("")}</ul></section>` : ""}
-    ${s.helper ? `<section class="sect"><h2>Tell your family</h2>${words(`I helped with the stolen phone. Done: ${ok.map(i => SAFE[i]).join(", ") || "nothing yet"}. Still open: ${open.map(i => LABEL[i]).join(", ") || "nothing"}.`).replace("Say this","Send this")}</section>`
+    ${s.helper ? `<section class="sect"><h2>Tell your family</h2>${words(`I helped with the stolen phone. Done: ${ok.map(i => safe(i)).join(", ") || "nothing yet"}. Still open: ${open.map(i => LABEL[i]).join(", ") || "nothing"}.`).replace("Say this","Send this")}</section>`
       : `<section class="sect"><h2>Your police complaint</h2><label for="complaint"><span class="mute" style="font-weight:450">Fill in the blank lines on the police form, not here.${told() === s.text.trim() ? "" : " <b>We hid private numbers and codes. Please check the text.</b>"}</span><textarea id="complaint" rows="13">${esc(complaint())}</textarea></label><button class="btn" data-copyfrom="complaint">${icon("copy")}<span>Copy complaint</span></button></section>`}
     <div class="note">Do not open links that say your phone was found. Never share a code.</div>
     <section class="sect"><h2>Before you give this phone back</h2><p>Sign out of every account you opened. Then clear this page.</p><button class="btn two" data-clear>Clear this page</button></section>`; },
@@ -200,17 +252,17 @@ const told = () => hideSecrets(s.text.trim());
 function complaint() {
   const d = new Date(s.at || Date.now()), day = d.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}), time = d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   const ok = ORDER.filter(i => s.done[i] === "yes");
-  return `To the police,\n\nI want to report a stolen phone.\n\nName: ____________\nPlace: ____________\nWhen: ${({now:"just before",hour:"in the hour before",today:"earlier on the day of",before:"the day before, or earlier than,"})[s.ago] || "before"} ${time}, ${day}\nPhone: ${s.kind === "iphone" ? "iPhone" : "Android"}, model ____________\nIMEI (on the box or receipt): ____________\n\nWhat happened: ${told() || "____________"}\n\nThe phone was ${({open:"unlocked",locked:"locked"})[s.lock] || "possibly unlocked"} when it was taken.\nWhat I have done: ${ok.map(i => i === "sim" ? SAFE[i] : SAFE[i].toLowerCase()).join(", ") || "nothing yet"}.\n\nPlease give me a complaint number for my bank.`;
+  return `To the police,\n\nI want to report a stolen phone.\n\nName: ____________\nPlace: ____________\nWhen: ${({now:"just before",hour:"in the hour before",today:"earlier on the day of",before:"the day before, or earlier than,"})[s.ago] || "before"} ${time}, ${day}\nPhone: ${s.kind === "iphone" ? "iPhone" : "Android"}, model ____________\nIMEI (on the box or receipt): ____________\n\nWhat happened: ${told() || "____________"}\n\nThe phone was ${({open:"unlocked",locked:"locked"})[s.lock] || "possibly unlocked"} when it was taken.\nWhat I have done: ${ok.map(i => i === "sim" ? safe(i) : safe(i).toLowerCase()).join(", ") || "nothing yet"}.\n\nPlease give me a complaint number for my bank.`;
 }
 const askHTML = (id) => { const a = ASK[id], n = s.qs.indexOf(id); return `${s.note && n === 0 ? `<div class="note">${s.note}</div>` : ""}<p class="mute">${n < 0 ? "Change your answer" : `Question ${n + 1} of ${s.qs.length}`}</p><h1 tabindex="-1">${a.q}</h1><div class="choice">${a.a.map(([v,t,h,ic]) => `<button data-pick="${v}" aria-pressed="${s[a.k] === v}">${icon(ic)}<div>${t}${h ? `<span>${h}</span>` : ""}</div></button>`).join("")}</div>`; };
 function stepHTML() {
-  const id = now(), w = s.way[id] || 0, x = STEPS[id]()[w], a = x.act;
+  const m = move(), id = MOVES[m].job, x = STEPS[m](), a = x.act, because = s.how ? why() : "";
   const attr = a.url ? (s.practice ? `data-sheet="practice"` : "") : a.go ? `data-go="${a.go}"` : `data-sheet="${a.sheet}"`;
   const big = a.url && !s.practice ? `<a class="btn" href="${a.url}" target="_blank" rel="noopener noreferrer">${a.label}${icon(a.ico)}</a>` : `<button class="btn" ${attr}>${icon(a.ico)}${a.label}</button>`;
-  return `<h1 tabindex="-1">${x.t}</h1><p>${x.b}</p>${big}<div class="pair"><button class="btn two" data-done="${id}">${icon("check")}Done</button><button class="btn two" data-fail="${id}">It didn\u2019t work</button></div>`;
+  return `${because ? `<div class="note">${because} <button class="link" data-sheet="how">How we decided</button></div>` : ""}<h1 tabindex="-1">${x.t}</h1><p>${x.b}</p>${big}<div class="pair"><button class="btn two" data-done="${id}">${icon("check")}Done</button><button class="btn two" data-fail="${id}">It didn\u2019t work</button></div>`;
 }
 function drawTop(screen) {
-  const list = mine(), n = list.indexOf(now()) + 1, tag = s.practice && screen !== "home" ? "Practice" : "";
+  const list = mine(), n = Math.min(list.length, list.filter(i => s.done[i]).length + 1), tag = s.practice && screen !== "home" ? "Practice" : "";
   const left = screen === "home" ? '<span class="name">ThiefMind</span>' : `<button data-back>${icon("back")}Back</button>`;
   const mid = screen === "rescue" ? `${tag ? "Practice: " : "Step "}${n} of ${list.length}` : tag;
   $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : "<span></span>"}`;
@@ -218,8 +270,10 @@ function drawTop(screen) {
 function show() {
   let screen = location.hash.slice(1) || "home";
   if (!SCREEN[screen] && !ASK[screen] && screen !== "rescue") screen = "home";
-  if (["rescue","bank","family","finish"].includes(screen) && !(s.helper ? s.kind : ready())) screen = "home";
+  if (["rescue","bank","family","finish","wrong"].includes(screen) && !(s.helper ? s.kind : ready())) screen = "home";
   if (screen === "understood" && !s.ai) screen = "tell";
+  if (screen === "wrong" && !MOVES[s.failing]) screen = "rescue";
+  if (screen === "bank" && now() !== "bank") screen = "rescue";
   if (screen !== "tell") stopReading();
   if (screen === "rescue" && !now()) { location.replace("#finish"); return; }
   const same = document.body.dataset.screen === screen;
@@ -231,8 +285,8 @@ function show() {
   if (screen !== "home") $("main h1").focus({preventScroll:true});
 }
 const go = (x) => { if (location.hash === "#" + x) show(); else location.hash = x; };
-const remember = () => s.past.push(JSON.stringify({done:s.done,way:s.way,now:s.now}));
-function settle(id, result) { s.done[id] = result; s.now = ""; go(nextJob() ? "rescue" : "finish"); }
+const remember = () => s.past.push(JSON.stringify({done:s.done,via:s.via,now:s.now,tried:s.tried,plan:s.plan,target:s.target,how:s.how}));
+function settle(id) { s.via[id] = move(); s.done[id] = "yes"; s.now = s.target = ""; s.how = null; go(nextJob() ? "rescue" : "finish"); }
 async function copy(text, button) {
   let ok = true;
   try { await navigator.clipboard.writeText(text); } catch {
@@ -255,11 +309,14 @@ document.addEventListener("click", (e) => {
   }
   else if (d.pick) { const id = document.body.dataset.screen; s[ASK[id].k] = d.pick; go(afterAsk(id)); }
   else if ("read" in d) read();
-  else if ("skip" in d) byHand("");
+  else if ("skip" in d) byHand("", true);
+  else if (d.wrong) replan(d.wrong);
+  else if ("other" in d) replan("other", $("#note").value);
+  else if ("nowait" in d) planning?.abort();
   else if (d.claim) { if (d.did === "yes") s.done[d.claim] = "yes"; else delete s.done[d.claim]; s.ai.said[d.claim] = d.did; show(); $(`[data-claim=${d.claim}][data-did=${d.did}]`).focus(); }
-  else if (d.done) { remember(); settle(d.done,"yes"); }
-  else if (d.fail) { remember(); if (!s.way[d.fail]) { s.way[d.fail] = 1; go("rescue"); if (document.body.dataset.screen === "rescue") show(); } else settle(d.fail,"no"); }
-  else if (d.retry) { remember(); delete s.done[d.retry]; s.way[d.retry] = 0; s.family = s.family.filter(x => x !== d.retry); s.now = d.retry; go("rescue"); }
+  else if (d.done) { remember(); settle(d.done); }
+  else if (d.fail) { s.failing = move(); go("wrong"); }
+  else if (d.retry) { remember(); delete s.done[d.retry]; s.tried = s.tried.filter(x => MOVES[x.move].job !== d.retry); s.how = null; s.family = s.family.filter(x => x !== d.retry); s.now = d.retry; go("rescue"); }
   else if (d.famdone) { s.done[d.famdone] = "yes"; show(); }
   else if (d.who) { s.family = s.family.filter(x => x !== d.i); if (d.who === "family") s.family.push(d.i); s.now = ""; show(); $(`[data-i=${d.i}][data-who=${d.who}]`).focus(); }
   else if (d.sheet) sheet(d.sheet, b.textContent.trim());
