@@ -6,6 +6,8 @@ import { ALLOWED, MAX_TEXT, STEPS, checkAnswer, hideSecrets } from "../public/ch
 
 /** The same model as src/ai.ts. A test checks that they match. */
 export const MODEL = "gemini-3.5-flash-lite";
+/** Asked only when the first model is slow, busy or cannot be reached. */
+export const BACKUP_MODEL = "gemini-3.1-flash-lite";
 /** A little less than the 8 seconds the browser waits. */
 export const TIMEOUT_MS = 7500;
 export const LIMITS = { perPerson: 6, personMs: 10 * 60_000, total: 100, totalMs: 60 * 60_000 };
@@ -50,12 +52,12 @@ export function replySchema() {
 
 /** The same kind of call as geminiSender in src/ai.ts, but with less thinking so the person does not wait. */
 export function geminiSender(key) {
-  return async (prompt, schema, signal) => {
+  return async (prompt, schema, signal, model = MODEL) => {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key, "Api-Revision": "2026-05-20" },
       body: JSON.stringify({
-        model: MODEL,
+        model,
         input: prompt,
         store: false,
         generation_config: { thinking_level: "low" },
@@ -76,29 +78,43 @@ const SAYS_NOW = /(?<!\p{L})(?:now|just|minutes?|mins?|seconds?|secs?|moments?)(
 const TEN_OR_MORE = /(?<!\d)[1-5]\d\s*(?:minutes?|mins?)\s+ago(?!\p{L})/iu;
 const withoutGuess = (answer, text) => (answer?.time !== "now" ? answer : TEN_OR_MORE.test(text) ? { ...answer, time: "hour" } : SAYS_NOW.test(text) ? answer : { ...answer, time: "unknown" });
 
-/** Google is sometimes busy for a moment, so a server error or lost connection gets one quick second try. */
-const RETRY_AFTER_MS = 400;
-async function sendTwice(send, prompt, schema, signal) {
-  for (let last = false; ; last = true) {
-    let reply = null;
-    try { reply = await send(prompt, schema, signal); } catch (error) { if (last || signal.aborted) throw error; }
-    if (reply?.status !== 200) console.warn(`Gemini: ${reply ? `status ${reply.status}` : "no connection"}`); // Never the message or the key.
-    if (reply && (last || reply.status < 500)) return reply;
-    await new Promise((done) => setTimeout(done, RETRY_AFTER_MS));
-    if (signal.aborted) throw new Error("too slow");
-  }
+/** On the live site, Google sometimes gave no reply at all until time ran out. Most replies take 1 to 2 seconds. */
+export const BACKUP_AFTER_MS = 2000;
+const canTryAgain = (status) => status >= 500 || status === 429;
+
+/**
+ * Asks the first model. If it is slow, busy or lost, the backup model is asked too, and the first good reply wins.
+ * The other request is then stopped. Logs only the model and status, never the message or the key.
+ */
+function sendWithBackup(send, prompt, schema, signal, backupAfterMs) {
+  return new Promise((resolve, reject) => {
+    const stop = new AbortController(), both = AbortSignal.any([signal, stop.signal]);
+    let waiting = 0, usedBackup = false;
+    const finish = (how, value) => { clearTimeout(timer); signal.removeEventListener("abort", tooSlow); how(value); stop.abort(); };
+    const tooSlow = () => { console.warn("Gemini: no reply in time"); finish(reject, new Error("too slow")); };
+    const backup = () => { if (!usedBackup) { usedBackup = true; clearTimeout(timer); ask(BACKUP_MODEL); } };
+    const ask = async (model) => {
+      waiting++;
+      let reply = null;
+      try { reply = await send(prompt, schema, both, model); } catch { /* No connection, or stopped. */ }
+      waiting--;
+      if (both.aborted) return;
+      if (reply?.status === 200) return finish(resolve, reply);
+      console.warn(`Gemini ${model}: ${reply ? `status ${reply.status}` : "no connection"}`);
+      if (!reply || canTryAgain(reply.status)) backup();
+      if (!waiting) finish(resolve, reply ?? { status: 503, body: "" });
+    };
+    const timer = setTimeout(backup, backupAfterMs);
+    signal.addEventListener("abort", tooSlow, { once: true });
+    ask(MODEL);
+  });
 }
 
 /** Asks an AI and returns the parsed JSON, or null if anything goes wrong or the signal stops it. Shared by all agents. */
-export async function askJson(send, prompt, schema, signal) {
-  let give;
-  const stopped = new Promise((_, reject) => {
-    give = () => reject(new Error("too slow"));
-    signal.addEventListener("abort", give, { once: true });
-  });
+export async function askJson(send, prompt, schema, signal, backupAfterMs = BACKUP_AFTER_MS) {
+  if (signal.aborted) return null;
   try {
-    if (signal.aborted) return null;
-    const { status, body } = await Promise.race([sendTwice(send, prompt, schema, signal), stopped]);
+    const { status, body } = await sendWithBackup(send, prompt, schema, signal, backupAfterMs);
     if (status !== 200) return null;
     const written = (JSON.parse(body).steps ?? [])
       .filter((s) => s.type === "model_output")
@@ -108,8 +124,6 @@ export async function askJson(send, prompt, schema, signal) {
     return JSON.parse(written);
   } catch {
     return null;
-  } finally {
-    signal.removeEventListener("abort", give);
   }
 }
 

@@ -58,7 +58,8 @@ failed move, try to lock the phone before blocking the SIM, and block the SIM fi
 The AI can only choose from the list and set the order. Words, links or phone numbers written by the AI are never shown.
 Without AI, the website asks three questions and code makes every plan.
 
-If Google is busy, the site tries once more. If the AI still fails after a step didn't work, code reads simple English
+If the first Gemini model is busy or gives no answer in 2 seconds, the site also asks a second one and uses the first
+good answer. If the AI still fails after a step didn't work, code reads simple English
 words in the person's note, such as "switched off".
 
 ### Privacy limits
@@ -70,7 +71,7 @@ words in the person's note, such as "switched off".
   complaint. This looks for patterns, mostly in English, so it can miss some. Never type secrets.
 - Our server code does not save or log messages. The message and progress stay in the browser tab until it is
   closed or cleared.
-- The server logs only Gemini's error status, never the message or the key.
+- The server logs only the Gemini model name and error status, never the message or the key.
 - The request limit is basic: it is kept in memory and uses the visitor's internet address.
 - The website cannot check whether a step really worked. It shows what the person marked as done.
 
@@ -130,7 +131,7 @@ On Windows, if every test file fails to start, open the folder with a capital dr
 ## Credits
 
 - **AI in the project:** [Google Gemini](https://ai.google.dev), model `gemini-3.5-flash-lite`, for reading messages and
-  planning on the website, and suggesting plans in the learning test
+  planning on the website, and suggesting plans in the learning test. `gemini-3.1-flash-lite` is the website's backup
 - **AI coding tools:** Claude and Claude Code by Anthropic helped build this project, including its code, tests and text
 - **Font:** [Figtree](https://github.com/erikdkennedy/figtree), copyright The Figtree Project Authors,
   [SIL Open Font License 1.1](https://openfontlicense.org)

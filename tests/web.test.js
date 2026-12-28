@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { checkAnswer, hideSecrets } from "../public/check.js";
 import { MODEL as LEARNING_MODEL } from "../src/ai.ts";
 import { createSite } from "../web/server.js";
-import { LIMITS, MODEL, buildPrompt, createHandler, createLimiter, understand } from "../web/understand.js";
+import { BACKUP_MODEL, LIMITS, MODEL, askJson, buildPrompt, createHandler, createLimiter, understand } from "../web/understand.js";
 
 const reply = (value) => ({
   status: 200,
@@ -57,14 +57,33 @@ describe("AI replies (fake)", () => {
   test("a lost connection gives no answer", async () => {
     expect(await understand("x", async () => { throw new Error("offline"); })).toBeNull();
   });
-  test("a busy moment gets one more try, but a used-up limit does not", async () => {
+  test("when the first model is busy, used up or lost, the backup model is asked once", async () => {
+    for (const status of [429, 503, 0]) {
+      const asked = [];
+      const busyOnce = async (_p, _s, _sig, model) => {
+        asked.push(model);
+        if (asked.length > 1) return reply(CLEAR);
+        if (!status) throw new Error("offline");
+        return { status, body: "" };
+      };
+      expect(await understand("x", busyOnce)).toEqual(CLEAR);
+      expect(asked).toEqual([MODEL, BACKUP_MODEL]);
+    }
+  });
+  test("a refused request, such as a wrong key, is not repeated", async () => {
     let calls = 0;
-    const busyOnce = (status) => async () => (calls++ ? reply(CLEAR) : { status, body: "" });
-    expect(await understand("x", busyOnce(503))).toEqual(CLEAR);
-    expect(calls).toBe(2);
-    calls = 0;
-    expect(await understand("x", busyOnce(429))).toBeNull();
+    expect(await understand("x", async () => (calls++, { status: 403, body: "" }))).toBeNull();
     expect(calls).toBe(1);
+  });
+  test("a silent first model does not use up the time, and is stopped", async () => {
+    let first;
+    const silent = (_p, _s, sig, model) => (model === MODEL ? ((first = sig), new Promise(() => {})) : Promise.resolve(reply(CLEAR)));
+    expect(await askJson(silent, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);
+    expect(first.aborted).toBe(true);
+  });
+  test("a slow first model can still win if the backup fails", async () => {
+    const slow = (_p, _s, _sig, model) => (model === MODEL ? new Promise((done) => setTimeout(done, 80, reply(CLEAR))) : Promise.resolve({ status: 404, body: "" }));
+    expect(await askJson(slow, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);
   });
   test("a slow reply is stopped", async () => {
     let signal;
