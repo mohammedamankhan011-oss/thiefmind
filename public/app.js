@@ -274,6 +274,7 @@ const SCREEN = {
     <div class="who" role="group" aria-label="Your phone">${[["android","Android"],["iphone","iPhone"]].map(([v,t]) => `<button data-prepkind="${v}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>
     <p class="mute" role="status">${n === all.length ? "All done. Every door is closed." : `${n} of ${all.length} done`}</p>
     <ul class="rows prep">${all.map(([id,job,t,b]) => `<li>${icon(s.prep.includes(id) ? "check" : job)}<span>${t}<small>${b}</small></span><button data-prep="${id}" aria-pressed="${s.prep.includes(id)}" aria-label="Done: ${t}">Done</button></li>`).join("")}</ul>
+    ${k === "android" ? `<section class="sect"><h2>Find my phone</h2><p>If your phone is stolen, people you trust can see its last place on a map. They need a private link and a PIN from you.</p><p class="mute">Beta: not yet tested on a real phone.</p><a class="btn two" href="/find.html">Set up Find my phone</a></section>` : ""}
     <button class="btn two" data-go="futures">See why it helps: Two futures</button>
     <a class="btn two" href="${HELP[k][1]}" target="_blank" rel="noopener noreferrer">Open ${HELP[k][0]}${icon("out")}</a>
     <p class="mute">Menus can look different on some phones. Search Settings for \u201ctheft\u201d if you cannot find one. We cannot check your settings. Your ticks stay in this tab.</p>`; },

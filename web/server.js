@@ -8,8 +8,8 @@ const root = new URL("../", import.meta.url);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const MAX_BYTES = 20_000;
 
-export function createSite(understand, guardian) {
-  const functions = { "/api/understand": understand, "/api/guardian": guardian };
+export function createSite(understand, guardian, more = {}) {
+  const functions = { "/api/understand": understand, "/api/guardian": guardian, ...more };
   // The same safety headers as on Vercel.
   const { headers } = JSON.parse(readFileSync(new URL("vercel.json", root), "utf8")).headers[0];
   return createServer(async (req, res) => {
@@ -26,7 +26,7 @@ export function createSite(understand, guardian) {
           parts.push(part);
         }
         const sent = new Headers({ "x-real-ip": req.socket.remoteAddress ?? "unknown" });
-        for (const name of ["content-type", "sec-fetch-site"]) if (req.headers[name]) sent.set(name, req.headers[name]);
+        for (const name of ["content-type", "sec-fetch-site", "authorization"]) if (req.headers[name]) sent.set(name, req.headers[name]);
         const answer = await functions[path](new Request(`http://localhost${path}`, { method: "POST", headers: sent, body: Buffer.concat(parts) }));
         return res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
       }
@@ -44,9 +44,9 @@ export function createSite(understand, guardian) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [understand, guardian] = await Promise.all([import("../api/understand.js"), import("../api/guardian.js")]);
+  const [understand, guardian, find, place] = await Promise.all(["understand", "guardian", "find", "place"].map((name) => import(`../api/${name}.js`)));
   const port = Number(process.env.PORT) || 3000;
-  createSite(understand.POST, guardian.POST)
+  createSite(understand.POST, guardian.POST, { "/api/find": find.POST, "/api/place": place.POST })
     .on("error", (error) => {
       console.error(error.code === "EADDRINUSE" ? `Port ${port} is already in use. Close the other program first.` : `Could not start (${error.code}).`);
       process.exit(1);
