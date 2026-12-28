@@ -85,5 +85,13 @@ Full results: [data/results.txt](../data/results.txt). Replies: [data/ai](../dat
 
 ## Later
 
-1. Add a website that shows the fight and the person's weakest points.
-2. Add a database only if something needs saving.
+Done:
+
+- [x] A website that helps someone, step by step, after their phone is stolen
+- [x] Two agents, Thief and Guardian, that change the plan when a step fails
+
+Future work, **not built**:
+
+- [ ] An Android app that can share the phone's location with trusted family
+
+Add a database only if something needs saving.

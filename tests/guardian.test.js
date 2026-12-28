@@ -31,6 +31,12 @@ describe("the rules", () => {
   test("a failed move is never offered again", () => expect(movesFor(state([failed("bank_call", "other")]), "bank")).not.toContain("bank_call"));
   test("the phone-number lock is not offered once the SIM is blocked", () => expect(movesFor(state([], { done: ["sim"] }), "phone")).not.toContain("lock_number"));
   test("an offline phone gets the waiting lock", () => expect(codePlan(state([failed("lock_number", "offline")]))[0]).toBe("lock_wait"));
+  test("an offline phone gets only the waiting lock", () => expect(movesFor(state([failed("lock_number", "offline")]), "phone")).toEqual(["lock_wait"]));
+  // In a real test the AI chose to recover the email before trying a normal password change.
+  test("a backup way is offered only after another way failed", () => {
+    expect(movesFor(state(), "email")).toEqual(["email_password", "email_device"]);
+    expect(movesFor(state([failed("email_password", "other")]), "email")).toContain("email_recover");
+  });
   test("a job with nothing left leaves the plan", () => {
     const s = state([failed("bank_call", "other"), failed("bank_online", "other"), failed("bank_branch", "other")]);
     expect(openJobs(s)).not.toContain("bank");

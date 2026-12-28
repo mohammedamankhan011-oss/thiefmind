@@ -15,7 +15,7 @@ export const PROBLEMS = {
 /**
  * Every move, in the order code prefers them.
  * kind: only for this phone type. blockedBy: useless after these problems. onlyAfter: makes sense only after this problem.
- * needsSim: does not work once the SIM is blocked.
+ * backup: only after another way failed. needsSim: does not work once the SIM is blocked.
  */
 export const MOVES = {
   lock_wait: { job: "phone", onlyAfter: "offline" },
@@ -26,15 +26,15 @@ export const MOVES = {
   lost_family: { job: "phone", kind: "iphone" },
   sim_call: { job: "sim", blockedBy: ["no_answer"] },
   sim_online: { job: "sim", blockedBy: ["needs_proof"] },
-  sim_shop: { job: "sim" },
+  sim_shop: { job: "sim", backup: true },
   bank_call: { job: "bank" },
   bank_online: { job: "bank" },
-  bank_branch: { job: "bank" },
+  bank_branch: { job: "bank", backup: true },
   email_password: { job: "email", blockedBy: ["code_lost", "locked_out"] },
   email_device: { job: "email" },
-  email_recover: { job: "email" },
+  email_recover: { job: "email", backup: true },
   apps_password: { job: "apps" },
-  apps_help: { job: "apps" },
+  apps_help: { job: "apps", backup: true },
 };
 const MAX_TRIED = 20;
 
@@ -63,11 +63,13 @@ const problemsOf = (state, job) => state.tried.filter((t) => MOVES[t.move].job =
 /** The moves that still make sense for one job. */
 export function movesFor(state, job) {
   const problems = problemsOf(state, job);
+  // The lock request waits for an offline phone, so other ways to send it only waste time.
+  if (job === "phone" && problems.includes("offline") && !state.tried.some((t) => t.move === "lock_wait")) return ["lock_wait"];
   return Object.keys(MOVES).filter((id) => {
     const m = MOVES[id];
     return m.job === job && (!m.kind || m.kind === state.kind) && !state.tried.some((t) => t.move === id)
       && !m.blockedBy?.some((p) => problems.includes(p)) && (!m.onlyAfter || problems.includes(m.onlyAfter))
-      && !(m.needsSim && state.done.includes("sim"));
+      && !(m.backup && !problems.length) && !(m.needsSim && state.done.includes("sim"));
   });
 }
 

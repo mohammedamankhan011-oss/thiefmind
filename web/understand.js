@@ -22,7 +22,7 @@ RULES
 FORM
 - phone: "iphone" if they say it is an iPhone. "android" if they say Android or name a brand of Android phone, such as Samsung or Xiaomi. Otherwise "unknown".
 - lock: how the phone was at the moment it was taken. "open" if they say it was unlocked or they were using its screen. "locked" if they say it was locked or its screen was off. Otherwise "unknown". Being in a hand, pocket or bag says nothing about this.
-- time: how long ago it was taken. "now" = in the last few minutes. "hour" = less than an hour ago. "today" = an hour or more ago, today. "before" = yesterday, last night or earlier. Otherwise "unknown".
+- time: how long ago it was taken. "now" = less than 10 minutes ago. "hour" = 10 minutes to an hour ago, such as "20 minutes ago". "today" = an hour or more ago, today. "before" = yesterday, last night or earlier. Otherwise "unknown".
 - done: only steps the person says they have already finished after the theft. Plans, attempts that failed and questions do not count. Use [] if there are none.
   - "phone": locked the stolen phone from another device, or turned on Lost Mode
   - "sim": had the SIM or phone number blocked
@@ -72,7 +72,9 @@ export function geminiSender(key) {
  * message has a word for it. Otherwise the person is asked. These are English words, so others are asked too.
  */
 const SAYS_NOW = /(?<!\p{L})(?:now|just|minutes?|mins?|seconds?|secs?|moments?)(?!\p{L})/iu;
-const withoutGuess = (answer, text) => (answer?.time === "now" && !SAYS_NOW.test(text) ? { ...answer, time: "unknown" } : answer);
+/** In a live test the AI also called "20 minutes ago" just now, so code reads that number itself. */
+const TEN_OR_MORE = /(?<!\d)[1-5]\d\s*(?:minutes?|mins?)\s+ago(?!\p{L})/iu;
+const withoutGuess = (answer, text) => (answer?.time !== "now" ? answer : TEN_OR_MORE.test(text) ? { ...answer, time: "hour" } : SAYS_NOW.test(text) ? answer : { ...answer, time: "unknown" });
 
 /** Asks once and returns the parsed JSON, or null if anything goes wrong or the signal stops it. Shared by all agents. */
 export async function askJson(send, prompt, schema, signal) {

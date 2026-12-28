@@ -27,6 +27,8 @@ describe("AI replies (fake)", () => {
     expect((await understand("Please help, someone took my phone and I don't know what to do", now)).time).toBe("unknown");
     expect((await understand("It was taken 5minutes ago", now)).time).toBe("now");
     expect((await understand("They just took it", now)).time).toBe("now");
+    // From a live test: the AI said "now" here.
+    expect((await understand("Someone took my Samsung 20 minutes ago while I was using it.", now)).time).toBe("hour");
   });
 
   test("instructions in the message stay data, and other values are rejected", async () => {
