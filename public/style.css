@@ -1,0 +1,88 @@
+:root{color-scheme:light;--main:#0b5f66;--soft:#e8f2f2;--line:#c5d6d7;--ink:#13282b;--mute:#465b5e}
+*{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;background:#fff;color:var(--ink);font:17px/1.42 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}h1,h2,p{text-wrap:pretty}ul,ol{list-style:none}
+h1{font-size:28px;line-height:1.14;font-weight:750;letter-spacing:-.01em}h1:focus{outline:none}
+h2{font-size:20px;line-height:1.25;font-weight:700}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--main);outline-offset:3px}
+.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mute{color:var(--mute)}
+/* frame */
+#app{min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto auto 1fr}
+#top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:52px;padding:2px 16px;gap:8px}
+#top button,#top a{display:inline-flex;align-items:center;gap:6px;min-height:48px;min-width:48px;padding:0;border:0;background:none;color:var(--main);font-weight:650;text-decoration:none}
+#top .r{justify-self:end}#top .name{color:var(--ink);font-weight:750;font-size:18px;display:flex;align-items:center;min-height:48px}
+#top .mid{font-weight:600;text-align:center}
+main{display:flex;flex-direction:column;padding:6px 16px 16px;gap:14px;width:100%;max-width:600px;margin:0 auto}
+aside{display:none;background:var(--soft);flex-direction:column}
+[data-screen=home] aside,[data-screen=rescue] aside{display:flex}
+.pic{flex:1;min-height:0;position:relative}.pic svg{position:absolute;inset:0;width:100%;height:100%}
+.steps{display:none}
+#line{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 12px 9px;font-weight:600;text-align:center;line-height:1.25}
+[data-screen=home] #line{display:none}
+/* controls */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:10px 18px;border-radius:12px;border:2px solid var(--main);background:var(--main);color:#fff;font-size:19px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;width:100%}
+.btn.two{background:#fff;color:var(--main);min-height:50px;font-size:17px}
+.btn.txt{background:none;border-color:transparent;color:var(--main);min-height:48px;font-size:17px;text-decoration:underline;text-underline-offset:4px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.end{margin-top:auto;display:grid;gap:10px}
+.choice{display:grid;gap:12px}.choice button{display:flex;align-items:center;gap:14px;min-height:68px;padding:10px 18px;border:2px solid var(--line);border-radius:12px;background:#fff;text-align:left;font-size:19px;font-weight:650;line-height:1.2}
+.choice button span{display:block;font-size:16px;font-weight:450;color:var(--mute);margin-top:2px}.choice .i{color:var(--main);width:28px;height:28px}
+.choice button[aria-pressed=true]{border-color:var(--main);background:var(--soft)}
+@media(hover:hover){.choice button:hover{border-color:var(--main)}}
+label{font-weight:650;display:grid;gap:6px}
+textarea{width:100%;border:2px solid #8ba3a5;border-radius:12px;background:#fff;padding:12px 14px;font-size:17px;font-weight:450;min-height:52px}
+textarea{resize:vertical;line-height:1.42}textarea::placeholder{color:#5d7174;opacity:1}
+[data-screen=bank] main{gap:12px;padding-top:0}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px}
+.say{display:grid;gap:4px;background:var(--soft);border-radius:12px;padding:12px 14px}.say b{font-size:16px}
+.say button{justify-self:start;min-height:48px;padding:0;border:0;background:none;color:var(--main);font-weight:650;display:flex;align-items:center;gap:8px}
+/* home and rescue fit one screen */
+[data-screen=home] #app,[data-screen=rescue] #app{height:100vh;height:100dvh;min-height:560px;grid-template-rows:auto minmax(150px,1fr) auto}
+[data-screen=home] h1{font-size:33px}[data-screen=home] main{gap:12px;padding-top:18px}[data-screen=home] .btn.main{min-height:64px;font-size:21px}
+[data-screen=rescue] main{padding-top:14px;gap:12px}
+#step{display:grid;gap:12px}#step h1{font-size:26px}
+/* lists */
+.rows{border-top:1px solid var(--line)}.rows li{display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 0;border-bottom:1px solid var(--line);font-weight:600;line-height:1.25}
+.rows li>span{flex:1}.rows small{display:block;font-size:16px;font-weight:450;color:var(--mute)}.rows li>.i{color:var(--main)}.rows .open>.i{color:var(--mute)}
+.rows button{min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--main);background:#fff;color:var(--main);font-weight:650;font-size:16px;flex:none}
+.who{display:flex;flex:none}.who button{border-radius:0}.who button:first-child{border-radius:10px 0 0 10px;border-right:0}.who button:last-child{border-radius:0 10px 10px 0}.who button[aria-pressed=true]{background:var(--main);color:#fff}
+.sect{display:grid;gap:8px}
+/* information sheet */
+dialog{border:0;padding:0;border-radius:18px 18px 0 0;width:100%;max-width:100%;margin:auto 0 0;color:inherit;max-height:88dvh}
+dialog::backdrop{background:rgba(10,35,38,.5)}
+dialog div.in{padding:22px 18px 18px;display:grid;gap:14px}dialog ol{display:grid;gap:10px;counter-reset:n}dialog li{counter-increment:n;display:grid;grid-template-columns:28px 1fr}dialog li::before{content:counter(n);font-weight:750;color:var(--main)}
+/* the house */
+.room .box{fill:#fff;stroke:#8fabad;stroke-width:1.5}.room text{font-size:17px;font-weight:650;fill:var(--ink)}
+.room .ic,.room .lk{fill:none;stroke:var(--main);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.room .lk{opacity:0;stroke:#fff}
+.room .leaf{fill:#b9cfd1;stroke:#5f8386;stroke-width:1.2;transform-box:fill-box}
+.room .box,.room text,.room .ic,.room .lk,.room .leaf{transition:fill .9s,stroke .9s,opacity .9s,transform .9s ease-in-out}
+#mark{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
+.room .bar{fill:#fff;stroke:var(--main);stroke-width:2;opacity:0;transition:opacity .9s}.room.safe .bar{opacity:1}
+.room.safe .box{fill:var(--main);stroke:var(--main)}.room.safe text{fill:#fff}.room.safe .ic{opacity:0}.room.safe .lk{opacity:1}
+.room.safe .leaf{opacity:0;transform:scaleX(.3)}
+.room.help .box{fill:#cfe2e3}
+#person{transition:transform 1.8s ease-in-out,opacity 1.2s;fill:var(--ink)}
+@media(prefers-reduced-motion:no-preference){.fade>*{animation:fade .45s ease-out}@keyframes fade{from{opacity:0}}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* laptop: the house on one side, the task on the other */
+@media(min-width:860px){
+ body{font-size:19px}
+ #app,[data-screen=home] #app,[data-screen=rescue] #app{height:auto;min-height:100vh;min-height:100dvh;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+ #top{grid-column:2;padding:12px 6vw 0}
+ aside,[data-screen=home] aside,[data-screen=rescue] aside{display:flex;position:fixed;left:0;top:0;width:50%;height:100vh;height:100dvh;padding:26px 4vw 22px;gap:14px}
+ .pic{min-height:220px}
+ #line{font-size:22px;padding:0}
+ .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.steps li{border-top:5px solid var(--line);padding-top:8px;font-size:16px;font-weight:600;line-height:1.25}.steps small{display:block;font-size:16px;font-weight:450;color:var(--mute)}.steps .safe,.steps .now{border-color:var(--main)}
+ main,[data-screen=home] main,[data-screen=rescue] main{grid-column:2;padding:20px 6vw 40px;max-width:760px;margin:0;gap:20px;justify-content:center}
+ [data-screen=finish] main,[data-screen=family] main,[data-screen=bank] main{justify-content:flex-start}
+ h1,#step h1{font-size:40px}[data-screen=home] h1{font-size:56px}#step{gap:18px}.end{margin-top:0}
+ [data-screen=home] .btn.main{max-width:360px}[data-screen=home] .btn.txt{width:auto;justify-self:start;padding-inline:0}[data-screen=home] .end{justify-items:start}
+ .btn{min-height:62px;font-size:21px}.btn.two{min-height:54px;font-size:19px}
+ dialog{margin:auto;border-radius:18px;max-width:560px}dialog div.in{padding:30px}
+}
+/* Figtree, SIL Open Font License */
+@font-face{font-family:Figtree;font-weight:400 800;font-display:swap;src:url(/figtree.woff2) format("woff2")}
+.btn:disabled{opacity:.75;cursor:default}textarea:disabled{color:var(--mute)}

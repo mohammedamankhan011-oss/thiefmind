@@ -1,0 +1,55 @@
+/* Used by both the browser and the server, so both hide and check in the same way. */
+
+export const MAX_TEXT = 600;
+const HIDDEN = "[hidden]";
+
+// ---------- Hiding secrets ----------
+
+const SECRET = String.raw`(?:pass\s?words?|pass\s?codes?|pass\s?phrases?|passwd|pwd|pins?|otps?|cvv|cvc|codes?)`;
+/** "password was changed" is news, not a secret. The word must end the phrase or be followed by one of these. */
+const NEWS = String.raw`(?:(?:already|just|now|been|not|all)\s+)*(?:changed|reset|updated|blocked|locked|stolen|safe|saved|known|unknown|different|the same|on|off)(?=\s*(?:$|[.,;!?\n]|(?:and|but|by|now|already|today|yesterday|for|after|before|because|so|too|with)(?!\S)))`;
+/** Words that can follow "password" or "code" in a normal sentence. */
+const PLAIN = "a after all already and are as at because before but by came can changed for from had has have he i if in into is it just locked lock number of off on or our protected protection reset she so still text that the their then they thing to too turned updated using via was we were when which while who will with yesterday you";
+const plainWords = new Set(PLAIN.split(" "));
+
+/** "my password is ...", "PIN: ...", "code = ..." hides everything up to the end of the phrase. */
+const SAID = new RegExp(String.raw`(?<![\p{L}\p{N}])(${SECRET}(?:\s+(?:number|for\s+[^\s:=]+(?:\s+[^\s:=]+)?))?\s*(?::|=|(?:\s-+\s)|\s(?:is|was|are|were|to)(?!\S)\s*:?))\s*(?!\s*${NEWS})(?:(?![.,;!?](?:\s|$))[^\n])+`, "giu");
+/** "password hunter" hides the next word, unless it is a plain word. */
+const NEXT = new RegExp(String.raw`(?<![\p{L}\p{N}])(${SECRET})(\s+)(["'“‘]?[^\s]+)`, "giu");
+/** Four digits in a row, or six with spaces or signs between them. Works for digits in every script. */
+const DIGITS = /\p{Nd}{4,}(?:[\s().\/_-]*\p{Nd})*|\p{Nd}(?:[\s().\/_-]*\p{Nd}){5,}/gu;
+const MODEL_OR_TIME = /^(?:i-?phone|samsung|galaxy|pixel|redmi|xiaomi|realme|oneplus|oppo|vivo|poco|moto|motorola|nokia|huawei|honor|android|ios)|^\p{Nd}+(?:st|nd|rd|th|am|pm|m|min|mins|minutes?|h|hrs?|hours?|days?|gb|pro)$/iu;
+
+/** One word that looks made up: letters with digits or signs inside it. This also hides email addresses. */
+function looksSecret(word) {
+  const w = word.replace(/^["'“‘(]+|["'”’).,;:?]+$/gu, "");
+  if (w.length < 6 || !/\p{L}/u.test(w) || w.includes(HIDDEN) || MODEL_OR_TIME.test(w)) return false;
+  return /\p{Nd}/u.test(w) || /[@#$%^&*_=+~|<>\\]|!./u.test(w);
+}
+
+/** Hides long numbers and anything that looks like a password, PIN or code. */
+export function hideSecrets(text) {
+  return String(text)
+    .replace(SAID, `$1 ${HIDDEN}`)
+    .replace(NEXT, (all, key, space, word) => (plainWords.has(word.toLowerCase().replace(/[^\p{L}\p{N}]+$/u, "")) || word.startsWith(HIDDEN) ? all : `${key}${space}${HIDDEN}`))
+    .replace(/\S+/gu, (word) => (looksSecret(word) ? HIDDEN : word))
+    .replace(DIGITS, HIDDEN);
+}
+
+// ---------- Checking the AI's answer ----------
+
+export const ALLOWED = {
+  phone: ["android", "iphone", "unknown"],
+  lock: ["open", "locked", "unknown"],
+  time: ["now", "hour", "today", "before", "unknown"],
+};
+export const STEPS = ["phone", "sim", "bank", "email", "apps"];
+
+/** Returns a clean copy, or null if anything at all is not on the lists above. */
+export function checkAnswer(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  if (Object.keys(value).sort().join() !== "done,lock,phone,time") return null;
+  for (const [key, allowed] of Object.entries(ALLOWED)) if (!allowed.includes(value[key])) return null;
+  if (!Array.isArray(value.done) || !value.done.every((step) => STEPS.includes(step))) return null;
+  return { phone: value.phone, lock: value.lock, time: value.time, done: STEPS.filter((step) => value.done.includes(step)) };
+}

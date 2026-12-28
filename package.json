@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/cli.ts",
+    "web": "node --env-file-if-exists=.env.local web/server.js",
     "learn": "tsx scripts/learn.ts",
     "headroom": "tsx scripts/headroom.ts",
     "test": "vitest run",
