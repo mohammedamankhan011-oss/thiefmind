@@ -99,6 +99,13 @@ function why() {
   if (last.problem === "no_answer") return `Don\u2019t lose time waiting. Do this now, then we go back to the ${name}.`;
   return s.target === first ? `The thief may try this next, so we moved it up. Then we go back to the ${name}.` : `Do this first. Then we go back to the ${name}.`;
 }
+/** A safety rule the Guardian broke, in plain words. */
+const reason = (r) => {
+  const [,no] = r.match(/^(\w+) is not possible now/) || [], [,job,n] = r.match(/^Use exactly one move for (\w+), not (\d+)/) || [], [,wait] = r.match(/^Nobody answered for (\w+)/) || [];
+  const step = (j) => j === "sim" ? "SIM" : LABEL[j].toLowerCase();
+  return MOVES[no] ? `\u201c${STEPS[no]().t}\u201d cannot work now.` : job ? `The ${step(job)} step ${n === "0" ? "is missing" : "is there more than once"}.` : wait ? `Nobody answered at the ${step(wait)} step, so do another step first.` : r.replace("before email", "before the email step").replace("before apps", "before the other apps step");
+};
+const row = (ico, title, text) => `<li>${icon(ico)}<span>${title}<small>${text}</small></span></li>`;
 const list = (a) => `<ol>${a.map(x => `<li><span>${x}</span></li>`).join("")}</ol>`;
 const words = (t) => `<div class="say"><b>Say this</b><p>${esc(t)}</p><button data-copy="${esc(t)}">${icon("copy")}<span>Copy</span></button></div>`;
 const SHEETS = {
@@ -107,17 +114,21 @@ const SHEETS = {
   recover:() => ["Recover the email",list(["Go to the email\u2019s own sign-in page.","Tap \u201cForgot password\u201d.","Choose a backup email or a trusted device.","If nothing works, tell the bank not to trust that email."])],
   apps:() => ["Do these in order",list(["Payment and shopping apps","Chat apps. Warn friends not to send money.","Photos and cloud storage","Social media","Saved passwords"]) + "<p class=\"mute\">On each official website, change the password and sign out the stolen phone.</p>"],
   practice:(label) => ["This is practice",`<p>In a real emergency, this button would do this: <b>${esc(label)}</b>.</p><p>Close this, then tap Done.</p>`],
-  how:() => { const h = s.how, ai = (x) => x === "ai" ? "AI" : "Code"; return ["How we changed the plan",`<ul class="rows">
-    <li>${icon("open")}<span>Thief agent (${ai(h.thiefBy)})<small>Its guess: the thief tries the ${LABEL[h.target].toLowerCase()} next.</small></span></li>
-    <li>${icon("lock")}<span>Guardian agent (${ai(h.planBy)})<small>${h.planBy === "ai" ? "It remembered what failed and wrote a new plan." : "The AI was not used or did not give a safe plan, so code made it."}</small></span></li>
-    <li>${icon("check")}<span>Safety check (Code)<small>${h.fixes ? `It sent back ${h.fixes} unsafe ${h.fixes > 1 ? "plans" : "plan"}. This one follows every rule.` : "The plan follows every rule."}</small></span></li></ul>
+  how:() => {
+    const h = s.how, ai = (x) => x === "ai" ? "AI" : "Code", sent = h.rejected || [], titles = (p) => p.map(m => STEPS[m]().t).join(" \u2192 ");
+    return ["How we changed the plan",`<ul class="rows">
+    ${row("clock", "Memory", `What failed so far: ${s.tried.map(x => `${STEPS[x.move]().t} (${WRONG[x.problem].toLowerCase()})`).map(esc).join(", ")}.`)}
+    ${row("open", `Thief agent (${ai(h.thiefBy)})`, `Its guess: the thief tries the ${LABEL[h.target].toLowerCase()} next.`)}
+    ${sent.map((r, n) => row("lock", `Guardian agent (AI), plan ${n + 1}`, esc(titles(r.plan)) || "An empty plan.") + row("open", "Safety check (Code): sent back", esc(r.broken.slice(0, 2).map(reason).join(" ")))).join("")}
+    ${row("lock", `Guardian agent (${ai(h.planBy)})${sent.length && h.planBy === "ai" ? `, plan ${sent.length + 1}` : ""}`, h.planBy === "ai" ? sent.length ? "It fixed the plan." : "It remembered what failed and wrote a new plan." : sent.length ? "The AI did not give a safe plan, so code made it." : "The AI was not used or did not answer, so code made the plan.")}
+    ${row("check", "Safety check (Code): passed", "This plan follows every rule.")}</ul>
     <h3>Your plan now</h3>${list(plan().map(m => esc(STEPS[m]().t)))}`]; },
   call:() => ["Find the right number","<p>Look on the back of the card, or on the bank\u2019s official website.</p><p>Do not use a number from a message, an advert or a search result.</p>"],
 };
 function sheet(name, label) {
   const [t,b] = SHEETS[name](label), d = $("#sheet");
   d.innerHTML = `<div class="in"><h2 id="sheetT">${t}</h2>${b}<button class="btn two" data-close>Close</button></div>`;
-  d.showModal();
+  d.showModal(); d.scrollTop = 0; // Focus goes to Close, which can scroll a long sheet to its end.
 }
 
 /* ---------- The house from option B, made quiet ---------- */
@@ -152,7 +163,7 @@ function drawSide() {
 }
 
 /* ---------- Reading the message with AI. If anything goes wrong, the 3 questions still work. ---------- */
-const WAIT_MS = 8000;
+const WAIT_MS = 8000, PLAN_WAIT_MS = 10_500;
 let reading = null;
 const stopReading = () => { reading?.abort(); reading = null; };
 /** A changed message is a new story, so nothing from the old one may stay: no answers, done steps or failed moves. */
@@ -199,7 +210,7 @@ async function replan(problem, note = "") {
   const st = state();
   let got = null;
   if (useAI() && openJobs(st).length) {
-    const mine = planning = new AbortController(), timer = setTimeout(() => mine.abort(), WAIT_MS);
+    const mine = planning = new AbortController(), timer = setTimeout(() => mine.abort(), PLAN_WAIT_MS);
     $("main").innerHTML = `<h1 tabindex="-1">Changing your plan\u2026</h1><p>Two AI agents are checking what the thief may do and what you can do now.</p><div class="end"><button class="btn two" data-nowait>Don\u2019t wait</button></div>`;
     $("main h1").focus({preventScroll:true}); $("#top").innerHTML = "<span></span><span></span><span></span>";
     try {

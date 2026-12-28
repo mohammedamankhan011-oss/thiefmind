@@ -59,7 +59,7 @@ The AI can only choose from the list and set the order. Words, links or phone nu
 Without AI, the website asks three questions and code makes every plan.
 
 If the first Gemini model is busy or gives no answer in 2 seconds, the site also asks a second one and uses the first
-good answer. A silent first model is also asked once more. If the AI still fails after a step didn't work, code reads simple English
+good answer. A silent or busy first model is also asked again. If the AI still fails after a step didn't work, code reads simple English
 words in the person's note, such as "switched off".
 
 ### Privacy limits

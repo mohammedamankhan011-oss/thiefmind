@@ -101,7 +101,7 @@ export function brokenRules(plan, state) {
 }
 
 const SAYS = {
-  phone: { offline: /(?:switched|turned|powered)[ -]?off|offline|no (?:internet|signal|network|battery)|battery (?:is |has )?(?:dead|died|empty)/, no_signin: /(?:can.?t|cannot|can not|could ?n.?t|unable to) (?:sign|log) ?in|forgot|\bcode\b/, not_setup: /not (?:set ?up|turned on|available|supported)|refused|says? no\b/ },
+  phone: { offline: /(?:switched|turned|powered)[ -]?off|offline|(?:not |un)reachable|no (?:internet|signal|network|battery)|battery (?:is |has )?(?:dead|died|empty)/, no_signin: /(?:can.?t|cannot|can not|could ?n.?t|unable to) (?:sign|log) ?in|forgot|\bcode\b/, not_setup: /not (?:set ?up|turned on|available|supported)|refused|says? no\b/ },
   sim: { no_answer: /no ?(?:one|body) |on hold|not answer|n.t answer/, needs_proof: /\bid\b|proof|identity|document/ },
   email: { code_lost: /\b(?:code|otp)\b/, locked_out: /locked out|password (?:is |was )?(?:wrong|changed|n.?ot work|doesn.?t work)/ },
   apps: { code_lost: /\b(?:code|otp)\b/ },
@@ -138,5 +138,9 @@ export function checkGuardian(v, state) {
   if (brokenRules(v.plan, now).length) return null;
   const by = (x) => (x === "ai" ? "ai" : "code");
   const fixes = Number.isInteger(v.fixes) && v.fixes >= 0 && v.fixes <= 2 ? v.fixes : 0;
-  return { target: v.target, problem: v.problem, plan: [...v.plan], thiefBy: by(v.thiefBy), planBy: by(v.planBy), fixes };
+  // Shown on the page, so keep only known moves and work out the reasons here.
+  const rejected = (Array.isArray(v.rejected) ? v.rejected : []).slice(0, 2)
+    .map((r) => (Array.isArray(r?.plan) ? r.plan.filter((id) => typeof id === "string" && Object.hasOwn(MOVES, id)).slice(0, 8) : []))
+    .map((plan) => ({ plan, broken: brokenRules(plan, now) })).filter((r) => r.broken.length);
+  return { target: v.target, problem: v.problem, plan: [...v.plan], thiefBy: by(v.thiefBy), planBy: by(v.planBy), fixes, rejected };
 }

@@ -12,7 +12,10 @@ import { hideSecrets } from "../public/check.js";
 import { JOBS, MOVES, PROBLEMS, brokenRules, checkState, codePlan, codeTarget, movesFor, openJobs } from "../public/moves.js";
 import { askJson, createEndpoint, createLimiter } from "./understand.js";
 
-export const TIMEOUT_MS = 7500;
+/** Longer than for the message, because two agents answer in turn. The browser waits a little longer, and the person can skip it. */
+export const TIMEOUT_MS = 10_000;
+/** The Thief agent may not use up the Guardian's time. Code can guess the target too. */
+const THIEF_MS = 4000;
 export const MAX_NOTE = 200;
 const TRIES = 2;
 export const LIMITS = { perPerson: 12, personMs: 10 * 60_000, total: 100, totalMs: 60 * 60_000 };
@@ -39,7 +42,7 @@ const ABOUT_MOVE = {
 };
 export const ABOUT_PROBLEM = {
   offline: "the phone is off or has no internet",
-  no_signin: "the owner cannot sign in",
+  no_signin: "the owner cannot sign in, for example because the password is forgotten or the code goes to the stolen phone",
   not_setup: "the page refused, or remote lock was not set up",
   no_answer: "nobody answered, or the wait is too long",
   needs_proof: "they asked for ID or details the owner does not have",
@@ -65,6 +68,26 @@ An open email can reset other accounts. A working SIM receives text codes. A loc
 Answer with one open part.`;
 }
 
+/** The memory for each thing the owner's words may mean. Only one if the problem is already known. */
+function meanings(state, note) {
+  const last = state.tried.at(-1);
+  if (last.problem !== "other" || !note) return [state];
+  return PROBLEMS[MOVES[last.move].job].map((problem) => ({ ...state, tried: [...state.tried.slice(0, -1), { ...last, problem }] }));
+}
+
+/** The form for the Guardian's answer. It allows only moves that can still work, and no plan that is too short or too long. */
+export function guardianSchema(state, note) {
+  const all = meanings(state, note), sizes = all.map((s) => openJobs(s).length);
+  const moves = Object.keys(MOVES).filter((id) => all.some((s) => openJobs(s).includes(MOVES[id].job) && movesFor(s, MOVES[id].job).includes(id)));
+  return {
+    type: "object", required: ["problem", "plan"],
+    properties: {
+      problem: choice(PROBLEMS[MOVES[state.tried.at(-1).move].job]),
+      plan: { type: "array", items: choice(moves), minItems: Math.min(...sizes), maxItems: Math.max(...sizes) },
+    },
+  };
+}
+
 export function guardianPrompt(state, target, note, rejected) {
   const last = state.tried.at(-1), job = MOVES[last.move].job;
   const moves = openJobs(state).map((j) => `- ${j}: ${movesFor(state, j).map((id) => `${id} (${ABOUT_MOVE[id]})`).join("; ")}`).join("\n");
@@ -88,7 +111,7 @@ ${moves}
 ${fits}
 
 RULES
-- "plan" has exactly one move for each job above, in the order the owner should do them.
+- "plan" has exactly one move for each of these jobs, in the order the owner should do them: ${openJobs(state).join(", ")}. Leave none out, even if it is less urgent. Do not add a finished job.
 - Try to lock the phone before blocking the SIM, unless locking already failed.
 - If codes go to the stolen phone, block the SIM before that account.
 - If nobody answered, do another job first and come back to it.
@@ -105,13 +128,12 @@ export async function runGuardian(state, note, send, timeoutMs = TIMEOUT_MS) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), timeoutMs);
   try {
     const open = JOBS.filter((j) => !state.done.includes(j));
-    const thief = await askJson(send, thiefPrompt(state), { type: "object", required: ["target"], properties: { target: choice(open) } }, stop.signal);
+    const thief = await askJson(send, thiefPrompt(state), { type: "object", required: ["target"], properties: { target: choice(open) } }, AbortSignal.any([stop.signal, AbortSignal.timeout(THIEF_MS)]));
     if (open.includes(thief?.target)) Object.assign(result, { target: thief.target, thiefBy: "ai" });
 
     let rejected;
-    for (let n = 0; n < TRIES && !stop.signal.aborted; n++) {
-      const schema = { type: "object", required: ["problem", "plan"], properties: { problem: choice(PROBLEMS[job]), plan: { type: "array", items: choice(Object.keys(MOVES)) } } };
-      const reply = await askJson(send, guardianPrompt(state, result.target, note, rejected), schema, stop.signal);
+    for (let n = 0; n < TRIES && !stop.signal.aborted && openJobs(state).length; n++) {
+      const reply = await askJson(send, guardianPrompt(state, result.target, note, rejected), guardianSchema(state, note), stop.signal);
       if (!reply) break;
       const problem = last.problem === "other" && note && PROBLEMS[job].includes(reply.problem) ? reply.problem : last.problem;
       // What the Guardian understood can rule moves out, so the plan is checked against the updated memory.

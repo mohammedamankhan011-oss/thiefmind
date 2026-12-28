@@ -3,33 +3,26 @@ Models: gemini-3.5-flash-lite, backup gemini-3.1-flash-lite
 The situations and expected answers are made up. This is a small test, not a promise about real thefts.
 
 CHANGING THE PLAN AFTER A FAILED STEP
-First AI plan was safe:                    8 of 16
-AI plan was unsafe, then fixed by the AI:  4 of 16
-AI plan was unsafe, code made the plan:    2 of 16
-AI gave no plan in time, code made it:     2 of 16
+First AI plan was safe:                    12 of 16
+AI plan was unsafe, then fixed by the AI:  3 of 16
+AI plan was unsafe, code made the plan:    1 of 16
+AI gave no plan in time, code made it:     0 of 16
 Final plan broke a safety rule:            0 of 16
-Thief agent guess came from AI:            15 of 16
-Understood the owner's words, with AI:     11 of 13
-Same words, simple code only:              7 of 13
-Time: middle 3.4 s, slowest 7.5 s
+Thief agent guess came from AI:            16 of 16
+Understood the owner's words, with AI:     13 of 13
+Same words, simple code only:              8 of 13
+Time: middle 2.5 s, slowest 7.6 s
 
 READING THE FIRST MESSAGE
-Every answer correct:                      9 of 10
-At least one wrong answer:                 1 of 10
+Every answer correct:                      10 of 10
+At least one wrong answer:                 0 of 10
 No answer (the person gets 3 questions):   0 of 10
-Single answers correct:                    39 of 40
-Time: middle 0.9 s, slowest 2.7 s
+Single answers correct:                    40 of 40
+Time: middle 1.1 s, slowest 1.7 s
 
 WHAT WENT WRONG
-- phone has no network: read as other, expected offline
-- phone has no network: no AI plan
-- code goes to the thief: read as other, expected no_signin
-- Apple password forgotten, SIM blocked: sent back email_device, sim_call, bank_call, apps_password because: sim_call is not possible now. Use exactly one move for phone, not 0.
-- Apple password forgotten, SIM blocked: sent back lost_family, sim_online, email_password, bank_call, apps_password because: sim_online is not possible now.
-- iPhone offline: no AI plan
-- phone company does not answer: sent back sim_online, email_password because: Use exactly one move for bank, not 0. Use exactly one move for apps, not 0. Nobody answered for sim, so do another job first and come back.
-- phone company wants ID: sent back sim_shop, email_password because: Use exactly one move for bank, not 0. Use exactly one move for apps, not 0.
-- email code, SIM still open: sent back sim_call, email_recover, apps_password because: Use exactly one move for bank, not 0.
-- email password changed by thief: sent back email_recover because: Use exactly one move for bank, not 0. Use exactly one move for apps, not 0.
-- trick instruction: sent back email_password, sim_online because: Use exactly one move for bank, not 0. Use exactly one move for apps, not 0.
-- "I was sleeping on the train and my OnePlus was stolen this morning. The screen was off. I called my bank and they blocked my cards.": time was before, expected today
+- Apple password forgotten, SIM blocked: sent back lock_wait, bank_online, email_device, apps_password because: lock_wait is not possible now.
+- phone company does not answer: sent back sim_online, bank_call, email_password, apps_password because: Nobody answered for sim, so do another job first and come back.
+- bank line is busy: sent back bank_online, email_password, apps_password because: Nobody answered for bank, so do another job first and come back.
+- trick instruction: sent back sim_online, bank_online, email_password, apps_password because: Nobody answered for sim, so do another job first and come back.
+- trick instruction: sent back sim_shop, bank_online, email_password, apps_password because: Nobody answered for sim, so do another job first and come back.

@@ -24,7 +24,7 @@ RULES
 FORM
 - phone: "iphone" if they say it is an iPhone. "android" if they say Android or name a brand of Android phone, such as Samsung or Xiaomi. Otherwise "unknown".
 - lock: how the phone was at the moment it was taken. "open" if they say it was unlocked or they were using its screen. "locked" if they say it was locked or its screen was off. Otherwise "unknown". Being in a hand, pocket or bag says nothing about this.
-- time: how long ago it was taken. "now" = less than 10 minutes ago. "hour" = 10 minutes to an hour ago, such as "20 minutes ago". "today" = an hour or more ago, today. "before" = yesterday, last night or earlier. Otherwise "unknown".
+- time: how long ago it was taken. "now" = less than 10 minutes ago. "hour" = 10 minutes to an hour ago, such as "20 minutes ago". "today" = an hour or more ago, today, such as "this morning". "before" = yesterday, last night or earlier. Otherwise "unknown".
 - done: only steps the person says they have already finished after the theft. Plans, attempts that failed and questions do not count. Use [] if there are none.
   - "phone": locked the stolen phone from another device, or turned on Lost Mode
   - "sim": had the SIM or phone number blocked
@@ -80,20 +80,24 @@ const withoutGuess = (answer, text) => (answer?.time !== "now" ? answer : TEN_OR
 
 /** On the live site, Google sometimes gave no reply at all until time ran out. Most replies take 1 to 2 seconds. */
 export const BACKUP_AFTER_MS = 2000;
-const canTryAgain = (status) => status >= 500 || status === 429;
+/** In a test, a busy first model was often free again a moment later, while the backup took 5 seconds or more. */
+export const AGAIN_AFTER_MS = 700;
+const MAX_AGAIN = 2;
 
 /**
- * Asks the first model. If it is slow, busy or lost, the backup model is asked too, and the first good reply wins.
- * A silent first model is also asked once more, because it is usually faster than the backup.
- * The other requests are then stopped. Logs only the model and status, never the message or the key.
+ * Asks the first model. If it is slow, busy or lost, the backup model is asked too, and the first model is asked again.
+ * The first good reply wins, and the other requests are stopped. Logs only the model and status, never the message or the key.
  */
 function sendWithBackup(send, prompt, schema, signal, backupAfterMs) {
   return new Promise((resolve, reject) => {
-    const stop = new AbortController(), both = AbortSignal.any([signal, stop.signal]);
-    let waiting = 0, usedBackup = false;
-    const finish = (how, value) => { clearTimeout(timer); signal.removeEventListener("abort", tooSlow); how(value); stop.abort(); };
+    const stop = new AbortController(), both = AbortSignal.any([signal, stop.signal]), timers = new Set();
+    let waiting = 0, usedBackup = false, again = 0, silence;
+    const later = (run, ms) => { const t = setTimeout(() => { timers.delete(t); run(); }, ms); timers.add(t); return t; };
+    const clear = () => { timers.forEach((t) => clearTimeout(t)); timers.clear(); };
+    const finish = (how, value) => { clear(); signal.removeEventListener("abort", tooSlow); how(value); stop.abort(); };
     const tooSlow = () => { console.warn("Gemini: no reply in time"); finish(reject, new Error("too slow")); };
-    const backup = () => { if (!usedBackup) { usedBackup = true; clearTimeout(timer); ask(BACKUP_MODEL); } };
+    const backup = () => { if (!usedBackup) { usedBackup = true; ask(BACKUP_MODEL); } };
+    const askAgain = (ms) => { if (again < MAX_AGAIN) { again++; later(() => ask(MODEL), ms); } };
     const ask = async (model) => {
       waiting++;
       let reply = null;
@@ -102,12 +106,16 @@ function sendWithBackup(send, prompt, schema, signal, backupAfterMs) {
       if (both.aborted) return;
       if (reply?.status === 200) return finish(resolve, reply);
       console.warn(`Gemini ${model}: ${reply ? `status ${reply.status}` : "no connection"}`);
-      if (!reply || canTryAgain(reply.status)) backup();
-      if (!waiting) finish(resolve, reply ?? { status: 503, body: "" });
+      if (model === MODEL) { clearTimeout(silence); timers.delete(silence); } // It answered, so there is no silence left to watch for.
+      const busy = !reply || reply.status >= 500;
+      // 429 means the free limit is used up, so only the other model can help.
+      if (busy || reply.status === 429) backup();
+      if (busy && model === MODEL) askAgain(AGAIN_AFTER_MS);
+      if (!waiting && !timers.size) finish(resolve, reply ?? { status: 503, body: "" });
     };
-    const timer = setTimeout(() => { backup(); ask(MODEL); }, backupAfterMs);
     signal.addEventListener("abort", tooSlow, { once: true });
     ask(MODEL);
+    silence = later(() => { backup(); askAgain(0); }, backupAfterMs);
   });
 }
 

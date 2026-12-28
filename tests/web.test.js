@@ -87,6 +87,22 @@ describe("AI replies (fake)", () => {
     expect(await askJson(send, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);
     expect(asked).toEqual([MODEL, BACKUP_MODEL, MODEL]);
   });
+  test("a busy first model is asked again, because the backup can be slow", async () => {
+    const asked = [];
+    const send = async (_p, _s, _sig, model) => {
+      asked.push(model);
+      if (model === BACKUP_MODEL) return new Promise(() => {});
+      return asked.length > 2 ? reply(CLEAR) : { status: 503, body: "" };
+    };
+    expect(await askJson(send, "x", {}, AbortSignal.timeout(3000))).toEqual(CLEAR);
+    expect(asked).toEqual([MODEL, BACKUP_MODEL, MODEL]);
+  });
+  test("two failures close together do not cancel the last try", async () => {
+    let asked = 0;
+    const busy = (ms) => new Promise((done) => setTimeout(done, ms, { status: 503, body: "" }));
+    const send = (_p, _s, _sig, model) => (model === BACKUP_MODEL ? busy(5) : ++asked === 1 ? busy(80) : asked === 2 ? busy(100) : Promise.resolve(reply(CLEAR)));
+    expect(await askJson(send, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);
+  });
   test("a slow first model can still win if the backup fails", async () => {
     const slow = (_p, _s, _sig, model) => (model === MODEL ? new Promise((done) => setTimeout(done, 80, reply(CLEAR))) : Promise.resolve({ status: 404, body: "" }));
     expect(await askJson(slow, "x", {}, AbortSignal.timeout(3000), 20)).toEqual(CLEAR);
@@ -120,6 +136,17 @@ describe("hiding secrets", () => {
     ["the password to my stolen phone was tiger", "tiger"],
     ["they sent a code to my phone and it was one two three four", "three"],
     ["they sent a code to my phone tiger", "tiger"],
+    ["my password is not accepted tiger", "tiger"],
+    ["my password is working tiger", "tiger"],
+    ["my password is wrong horse battery", "horse"],
+    ["my password is not accepted any more tiger", "tiger"],
+    ["my password is wrong because it is tiger", "tiger"],
+    ["my password is wrong and tiger is right", "tiger"],
+    ["my pin is wrong so try 4 8 1 5", "4 8"],
+    ["my password is wrong.tiger", "tiger"],
+    ["my password is blocked.tiger", "tiger"],
+    ["my password was changed but it was tiger", "tiger"],
+    ["my password was changed by him to tiger", "tiger"],
   ])("%s", (text, secret) => {
     const hidden = hideSecrets(text);
     expect(hidden).not.toContain(secret);
@@ -135,6 +162,10 @@ describe("hiding secrets", () => {
     "The password was changed. The PIN is not known.",
     "Google wants to send a code to my stolen phone so I cannot log in",
     "send a code to my stolen phone so I cannot log in",
+    "someone changed it, my password is not accepted any more",
+    "my password is wrong",
+    "The password was changed by the thief and my SIM is blocked",
+    "The code is not working.",
   ])("normal words stay: %s", (text) => expect(hideSecrets(text)).toBe(text));
 });
 

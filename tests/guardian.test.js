@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { JOBS, MOVES, PROBLEMS, brokenRules, checkGuardian, checkState, codePlan, codeTarget, movesFor, openJobs, readProblem } from "../public/moves.js";
 import { MESSAGES, PLANS } from "../scripts/situations.js";
-import { createGuardianHandler, guardianPrompt, runGuardian, thiefPrompt } from "../web/guardian.js";
+import { createGuardianHandler, guardianPrompt, guardianSchema, runGuardian, thiefPrompt } from "../web/guardian.js";
 
 const state = (tried = [], more = {}) => ({ kind: "android", lock: "open", jobs: [...JOBS], done: [], tried, ...more });
 const failed = (move, problem) => ({ move, problem });
@@ -127,11 +127,34 @@ test("the guardian is told which move fits a switched-off phone", () => {
   expect(guardianPrompt(s, "email", "it is off")).toContain("If the problem is offline, use for phone: lock_wait");
 });
 
+describe("the form for the guardian's answer", () => {
+  test("every situation in the reliability test can be answered with code's plan, for every meaning of the words", () => {
+    for (const [, kind, lock, done, tried, note] of Object.values(PLANS).flat()) {
+      const s = state(tried.split(" ").map((t) => failed(...t.split(":"))), { kind, lock, done: done.split(" ").filter(Boolean) });
+      const last = s.tried.at(-1), { problem, plan } = guardianSchema(s, note).properties;
+      for (const p of last.problem === "other" && note ? problem.enum : [last.problem]) {
+        const good = codePlan({ ...s, tried: [...s.tried.slice(0, -1), { ...last, problem: p }] });
+        for (const move of good) expect(plan.items.enum).toContain(move);
+        expect(good.length >= plan.minItems && good.length <= plan.maxItems).toBe(true);
+      }
+      expect(plan.items.enum).not.toContain(last.move);
+    }
+  });
+});
+
 describe("the browser's own check", () => {
   const s = state([failed("bank_call", "no_answer")], { done: ["phone", "sim"] });
-  const good = { target: "email", problem: "no_answer", plan: ["email_password", "bank_online", "apps_password"], thiefBy: "ai", planBy: "ai", fixes: 0 };
+  const good = { target: "email", problem: "no_answer", plan: ["email_password", "bank_online", "apps_password"], thiefBy: "ai", planBy: "ai", fixes: 0, rejected: [] };
   test("accepts a good answer", () => expect(checkGuardian(good, s)).toEqual(good));
   test.each([["a closed target", { target: "phone" }], ["a bad plan", { plan: ["bank_online"] }], ["a changed problem", { problem: "other" }]])("rejects %s", (_, bad) => expect(checkGuardian({ ...good, ...bad }, s)).toBeNull());
+});
+
+test("plans that were sent back keep only known moves, with reasons made by the browser", () => {
+  const s = state([failed("bank_call", "no_answer")], { done: ["phone", "sim"] });
+  const good = { target: "email", problem: "no_answer", plan: ["email_password", "bank_online", "apps_password"], thiefBy: "ai", planBy: "ai", fixes: 1 };
+  const got = checkGuardian({ ...good, rejected: [{ plan: ["<b>evil</b>", "bank_online"], broken: ["call 555 0100"] }, "bad"] }, s);
+  expect(got.rejected[0].plan).toEqual(["bank_online"]);
+  expect(JSON.stringify(got.rejected)).not.toMatch(/evil|555/);
 });
 
 describe("the function", () => {

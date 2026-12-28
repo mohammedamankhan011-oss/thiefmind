@@ -6,8 +6,15 @@ const HIDDEN = "[hidden]";
 // ---------- Hiding secrets ----------
 
 const SECRET = String.raw`(?:pass\s?words?|pass\s?codes?|pass\s?phrases?|passwd|pwd|pins?|otps?|cvv|cvc|codes?)`;
-/** "password was changed" is news, not a secret. The word must end the phrase or be followed by one of these. */
-const NEWS = String.raw`(?:(?:already|just|now|been|not|all)\s+)*(?:changed|reset|updated|blocked|locked|stolen|safe|saved|known|unknown|different|the same|on|off)(?=\s*(?:$|[.,;!?\n]|(?:and|but|by|now|already|today|yesterday|for|after|before|because|so|too|with)(?!\S)))`;
+/** Where a phrase ends. A sign with no space after it may be part of a password. */
+const END = String.raw`(?=\s*(?:$|\n|[.,;!?](?=\s|$)))`;
+/** "but it was ..." or "by him to ..." can say the real secret, so then nothing counts as news. */
+const TELLS = String.raw`(?![^.!?\n]*(?<!\p{L})(?:(?:it|this|that|which)(?:\s+(?:is|was)|['’]s)|by\s+(?:[^\s]+\s+){1,3}to)(?!\S))`;
+/**
+ * "password was changed" is news, not a secret. The word must end the phrase or be followed by one of these.
+ * After "wrong" or "not accepted" people often say the right one, so those must end the phrase.
+ */
+const NEWS = String.raw`(?:(?:already|just|now|been|not|all)\s+)*(?:(?:changed|reset|updated|blocked|locked|stolen|safe|saved|known|unknown|different|the same|on|off)(?:${END}|(?=\s+(?:and|but|by|now|already|today|yesterday|for|after|before|because|so|too|with)(?!\S))${TELLS})|(?:wrong|incorrect|(?:not|no longer)\s+(?:accepted|working|correct|right|valid))(?:\s+(?:any\s?more|any\s?longer))?${END})`;
 /** Words that can follow "password" or "code" in a normal sentence. */
 const PLAIN = "a after all already and are as at because before but by came can changed for from had has have he i if in into is it just locked lock number of off on or our protected protection reset she so still text that the their then they thing to too turned updated using via was we were when which while who will with yesterday you";
 const plainWords = new Set(PLAIN.split(" "));
