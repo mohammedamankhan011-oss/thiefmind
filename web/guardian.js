@@ -100,7 +100,7 @@ ${rejected ? `\nYOUR LAST PLAN WAS REJECTED\n${JSON.stringify(rejected.plan)}\n$
 /** Runs the loop. send is null when there is no AI. Always returns a plan that follows the rules. */
 export async function runGuardian(state, note, send, timeoutMs = TIMEOUT_MS) {
   const last = state.tried.at(-1), job = MOVES[last.move].job;
-  const result = { target: codeTarget(state), problem: last.problem, plan: codePlan(state), thiefBy: "code", planBy: "code", fixes: 0 };
+  const result = { target: codeTarget(state), problem: last.problem, plan: codePlan(state), thiefBy: "code", planBy: "code", fixes: 0, rejected: [] };
   if (!send || !openJobs(state).length) return result;
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), timeoutMs);
   try {
@@ -122,6 +122,7 @@ export async function runGuardian(state, note, send, timeoutMs = TIMEOUT_MS) {
       if (problem !== last.problem) { state = now; Object.assign(result, { problem, plan: codePlan(now) }); }
       result.fixes = n + 1;
       rejected = { plan: Array.isArray(reply.plan) ? reply.plan.slice(0, 8).map((x) => String(x).slice(0, 30)) : [], broken };
+      result.rejected.push(rejected);
     }
     return result;
   } finally {

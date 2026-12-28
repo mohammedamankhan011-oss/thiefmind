@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { JOBS, MOVES, PROBLEMS, brokenRules, checkGuardian, checkState, codePlan, codeTarget, movesFor, openJobs, readProblem } from "../public/moves.js";
+import { MESSAGES, PLANS } from "../scripts/situations.js";
 import { createGuardianHandler, guardianPrompt, runGuardian, thiefPrompt } from "../web/guardian.js";
 
 const state = (tried = [], more = {}) => ({ kind: "android", lock: "open", jobs: [...JOBS], done: [], tried, ...more });
@@ -70,13 +71,15 @@ describe("the agents", () => {
 
   test("the thief guesses, then the guardian plans with that guess and the memory", async () => {
     const ai = fake({ target: "email" }, { problem: "no_answer", plan: GOOD });
-    expect(await runGuardian(s, "", ai.send)).toEqual({ target: "email", problem: "no_answer", plan: GOOD, thiefBy: "ai", planBy: "ai", fixes: 0 });
+    expect(await runGuardian(s, "", ai.send)).toEqual({ target: "email", problem: "no_answer", plan: GOOD, thiefBy: "ai", planBy: "ai", fixes: 0, rejected: [] });
     expect(ai.prompts[1]).toContain("next: email");
     expect(ai.prompts[1]).toContain("bank_call: nobody answered");
   });
   test("a plan that breaks a rule goes back with the reason, and the fix is used", async () => {
     const ai = fake({ target: "email" }, { problem: "no_answer", plan: BAD }, { problem: "no_answer", plan: GOOD });
-    expect(await runGuardian(s, "", ai.send)).toMatchObject({ plan: GOOD, planBy: "ai", fixes: 1 });
+    const r = await runGuardian(s, "", ai.send);
+    expect(r).toMatchObject({ plan: GOOD, planBy: "ai", fixes: 1 });
+    expect(r.rejected.map((x) => x.plan)).toEqual([BAD]);
     expect(ai.prompts[2]).toContain("YOUR LAST PLAN WAS REJECTED");
     expect(ai.prompts[2]).toContain("Nobody answered for bank");
   });
@@ -142,5 +145,27 @@ describe("the function", () => {
   });
   test.each([["no failure yet", { state: state() }, 400], ["a bad state", { state: {} }, 400], ["a long note", { state: s, note: "a".repeat(201) }, 413]])("refuses %s", async (_, body, status) => {
     expect((await createGuardianHandler({ getSend: () => { throw new Error("must not be called"); } })(ask(body))).status).toBe(status);
+  });
+});
+
+describe("the situations for the reliability test", () => {
+  const words = (text) => text.split(" ").filter(Boolean);
+  const every = Object.values(PLANS).flat();
+  test.each(every)("%s can really happen", (_, kind, lock, done, tried, note, want) => {
+    const failures = words(tried).map((t) => failed(...t.split(":")));
+    let before = state([], { kind, lock, done: words(done) });
+    for (const f of failures) {
+      expect(movesFor(before, MOVES[f.move].job)).toContain(f.move);
+      before = { ...before, tried: [...before.tried, f] };
+    }
+    expect(checkState(before)).not.toBeNull();
+    const last = failures.at(-1);
+    expect(PROBLEMS[MOVES[last.move].job]).toContain(want);
+    if (last.problem !== "other") expect(want).toBe(last.problem);
+    else expect(note).not.toBe("");
+  });
+  test("no words are in both sets", () => {
+    const texts = [...every.map((p) => p[5]).filter(Boolean), ...Object.values(MESSAGES).flat().map((m) => m[0])];
+    expect(new Set(texts).size).toBe(texts.length);
   });
 });
