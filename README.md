@@ -119,6 +119,40 @@ better), which counts as a match under the rule we set before the test. Both did
 These numbers come from a simulation built on assumed values. They compare choices inside the game and do not
 predict real thefts.
 
+## Reliability test
+
+We tested the website's AI on 16 failed steps and 10 first messages, using the real Gemini models.
+**The situations are made up, and this is a small test.** It does not show how the site would do in real thefts.
+
+| | Final test | Practice 1 | Practice 2 |
+|---|---|---|---|
+| First AI plan was safe | **15 of 16** | 8 of 16 | 12 of 16 |
+| Unsafe AI plan, then fixed by the AI | **1 of 16** | 4 of 16 | 3 of 16 |
+| Unsafe AI plan, so code made the plan | **0 of 16** | 2 of 16 | 1 of 16 |
+| No AI plan in time, so code made it | **0 of 16** | 2 of 16 | 0 of 16 |
+| Plan shown to the person broke a safety rule | **0 of 16** | 0 of 16 | 0 of 16 |
+| Understood what went wrong, with AI | **15 of 15** | 11 of 13 | 13 of 13 |
+| Understood what went wrong, simple code only | **9 of 15** | 7 of 13 | 8 of 13 |
+| First message read fully right | **9 of 10** | 9 of 10 | 10 of 10 |
+| Time for a new plan, middle / slowest | **2.3 s / 4.9 s** | 3.4 s / 7.5 s | 2.5 s / 7.6 s |
+
+What went wrong in the final test:
+
+- The bank kept the person on hold, but the AI's first plan put the bank first again. The safety check sent the plan
+  back, and the AI fixed it.
+- One message said the phone was stolen 8 minutes ago. The AI chose "less than an hour ago", not "just now".
+
+How we tested:
+
+- We used the first practice results to improve the site, then ran the practice set again. The final test uses
+  different situations.
+- The first final run was cut off by a lost internet connection and a restart, after 13 of 16 plans. No result was saved.
+  We changed nothing before this full run.
+
+Full results: [final report](data/reliability-final.txt), [final details](data/reliability-final.json),
+[practice 1](data/reliability-practice-before.txt), [practice 2](data/reliability-practice.txt).
+To run the practice set again (about 7 minutes, needs a Gemini key): `npm run reliability`
+
 ## Tests
 
 ```
