@@ -7,7 +7,7 @@ person's digital life. The person learns their weakest points before a real thef
 
 ## Part 1: the simulation (done)
 
-TypeScript and Vitest. No website and no database.
+TypeScript and Vitest. No database.
 
 - [x] 1. New project with Vitest, git and this plan
 - [x] 2. Digital life as a graph: nine items, four states, and links between them
@@ -61,7 +61,54 @@ night's best order. The only difference is who writes the 3 new plans: Gemini or
 
 Full results: [data/results.txt](../data/results.txt). Replies: [data/ai](../data/ai).
 
+## Part 3: the website (done)
+
+Plain HTML, CSS and JavaScript. No outside libraries, no login, no database, no tracking.
+
+| File | Job |
+| --- | --- |
+| `public/app.js` | The screens, and every word and link the person sees |
+| `public/story.js` | What the page remembers, and why the AI was not used |
+| `public/check.js` | Hides secrets, checks the AI's answer, and reads simple messages without AI |
+| `public/moves.js` | The list of moves, the safety rules, and code's own plan |
+| `web/understand.js` | Asks Gemini to read the first message. Retries, backup model and request limits |
+| `web/guardian.js` | The two agents and the safety check |
+| `web/server.js` | Runs the site on one computer. On Vercel, the files in `api/` do this |
+
+**The rescue.** The person says what happened. The page asks only what it still needs, then shows one step at a time for
+five doors: phone, SIM, bank, email and other apps. Family can do some steps through a link. The end page has a police
+complaint to copy. "Practice" is the same rescue, but its buttons do not open real sites. "Get ready" is a checklist for
+before a theft.
+
+**The two agents.** They run only after a step fails.
+
+1. The Thief agent guesses which door is in danger next. It does not see the owner's plan or failed moves.
+2. The Guardian agent sees that guess and every failed move. It picks one move for each open door, and the order.
+3. The safety check is normal code. It rejects a plan that repeats a failed move, misses a door or breaks an order rule.
+   A rejected plan goes back once, with the reasons. The browser checks the plan again.
+
+The AI only picks from fixed lists. Text written by the AI never reaches the page.
+
+**Backups**
+
+- First model slow for 2 seconds, busy or lost: a second Gemini model is asked too, and the first model is asked again.
+- Used-up free limit: only the second model is asked.
+- Message still not read: code reads simple English words. If it is unsure, the page asks the question.
+- No safe AI plan within 10 seconds: code makes the plan. The Thief agent may use at most 4 of those seconds.
+- The page always says why the AI was not used, for example no internet or too many requests.
+- "Skip AI" and the family page never use AI.
+
+**Tests**
+
+- `npm test` uses only fake AI replies. It covers the simulation, the learning loop, the secret hiding, the message
+  reader, the safety rules, the agents' loop, the retries, the page's memory and the local server.
+- `npm run reliability` asks the real Gemini models. The results are in the README. The situations are made up.
+- The screens themselves were checked by hand and with temporary browser scripts. There is no permanent browser test.
+
 ## Simplifications
+
+These are about the simulation.
+
 
 - Almost every number is an assumption. Results compare choices inside the game.
   They do not predict real thefts.
@@ -81,14 +128,10 @@ Full results: [data/results.txt](../data/results.txt). Replies: [data/ai](../dat
 
 - Thief moves stay general, such as "uses the open email to reset an account".
 - Never add real instructions for bypassing locks or breaking into accounts.
-- Never ask for or store real personal data.
+- Never ask for passwords, PINs or codes. The website sends the first message to Gemini, after hiding what looks secret.
+- Never show how a thief does something. Only say which door is in danger.
 
 ## Later
-
-Done:
-
-- [x] A website that helps someone, step by step, after their phone is stolen
-- [x] Two agents, Thief and Guardian, that change the plan when a step fails
 
 Future work, **not built**:
 
