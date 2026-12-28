@@ -15,16 +15,19 @@ ThiefMind has two parts:
 
 No account or key is needed on the live website.
 
-1. Tap **Start now** and type: `A man on a bike grabbed my Samsung 20 minutes ago while I was using the map.`
+1. Tap **My phone is stolen** and type: `A man on a bike grabbed my Samsung 20 minutes ago while I was using the map.`
 2. Tap **Next**, check the facts, and tap **Next** again.
 3. Tap **It didn't work** and type: `It says my phone is switched off.`
 4. Tap **Change my plan**, then **How we decided**. It shows what the AI did and what code did.
+
+Or tap **I still have my phone** and answer as if your own phone were gone. The agents plan around your weak answers.
 
 | To see | Open |
 |---|---|
 | The agents' loop and prompts | [web/guardian.js](web/guardian.js) |
 | The safety rules and the list of moves | [public/moves.js](public/moves.js) |
 | Retries, the backup model and time limits | [web/understand.js](web/understand.js) |
+| The theft drill: questions, fixes and countries | [public/drill.js](public/drill.js) |
 | What we measured, with the bad results | [Reliability test](#reliability-test) |
 | What it cannot do | [Privacy limits](#privacy-limits) and [Find my phone, limits](#find-my-phone-beta-not-yet-tested-on-a-real-phone) |
 
@@ -91,6 +94,37 @@ internet or too many requests.
 
 "Get ready" on the home page lists six things to do while the person still has the phone, for Android or iPhone. It uses no
 AI and cannot check the phone's settings. The ticks stay in the browser tab.
+
+### Theft drill
+
+A fire drill, but for a phone. The person puts the phone face down and answers six questions, such as "Your email asks for a
+code. Where does it go?". Two weak spots to look for: the login code goes to the stolen phone, and the bank's number is
+only inside it.
+
+```
+six answers -> weak answers become failed steps -> Thief agent -> Guardian agent -> Safety check -> a rescue that still works
+```
+
+- **The agents do real work here.** They are the same two agents and the same safety check as in the rescue. They must plan
+  around everything that would fail for this person, before any theft happens.
+- The page lists only the fixes this person needs, with links to the official Google and Apple pages.
+- It makes a paper card with the plan and empty lines for the bank's number, the phone company, a trusted person and the IMEI.
+- It shows how to block the phone itself by its IMEI, with official pages for India, the United Kingdom, the United States,
+  Brazil and Australia, and general advice for other countries.
+- Only the phone type and the failed steps go to Gemini. The questions, fixes and links are fixed text. If the AI fails, code
+  makes the plan and the page says so.
+- The reliability test below did not test the drill. We ran ten made-up mixes of weak answers once on the live site, with one
+  to four failed steps each. All 10 first AI plans were safe. One took 17 seconds, but the page waits at most 10.5, so a
+  person would have got code's plan there. Results: [data/drill-check.txt](data/drill-check.txt).
+
+**Why the drill asks for the IMEI.** We cannot promise that a phone comes back, but these facts show what helps:
+
+- [City of London Police](https://www.cityoflondon.police.uk/news/city-of-london/news/2025/may/city-of-london-police-tactics-preventing-phone-theft/)
+  recovered more than 1,000 stolen phones in two years. Fewer than half went back, because the owner could not be found.
+- In a [UK survey by Neighbourhood Watch](https://www.ourwatch.org.uk/news/mobile-phone-theft-what-our-survey-reveals), 29% of
+  phone theft victims did not know their IMEI.
+- By 29 April 2026, [India's official register](https://pib.gov.in/PressReleasePage.aspx?PRID=2256945) had blocked 5.05 million
+  phones by IMEI, and 1.03 million were recovered, about 1 in 5.
 
 ### Two futures
 
@@ -161,7 +195,7 @@ them, only this feature is off.
 
 ### Privacy limits
 
-- The message is sent to Google Gemini when the person taps Next. "Skip AI" sends nothing to it. Google's own terms
+- The message is sent to Google Gemini when the person taps Next. "Answer 3 questions instead" sends nothing to it. Google's own terms
   apply to what it receives.
 - After a failed step, the phone type, whether it was open or locked, the steps done, the failed moves and any words typed
   there are sent too. We ask Google not to store the request.
@@ -279,6 +313,13 @@ On Windows, if every test file fails to start, open the folder with a capital dr
   [Google, find a lost Android device](https://support.google.com/android/answer/6160491) and
   [Apple, find a lost iPhone](https://support.apple.com/101593). For "Get ready":
   [Google, theft protection](https://support.google.com/android/answer/15146908) and
-  [Apple, Stolen Device Protection](https://support.apple.com/guide/personal-safety/ips93055ab1a/web)
+  [Apple, Stolen Device Protection](https://support.apple.com/guide/personal-safety/ips93055ab1a/web). For the theft drill:
+  [Google, backup codes](https://support.google.com/accounts/answer/1187538),
+  [Google, back up](https://support.google.com/android/answer/2819582) and [Apple, back up](https://support.apple.com/108366).
+  For blocking a phone: [Sanchar Saathi](https://www.sancharsaathi.gov.in),
+  [Ofcom](https://www.ofcom.org.uk/phones-and-broadband/mobile-phones/lost-or-stolen-phone),
+  [Immobilise](https://www.immobilise.com) (a private register that the UK police search),
+  [FCC](https://www.fcc.gov/consumers/guides/protect-your-mobile-device), [Celular Seguro](https://celularseguro.mj.gov.br) and
+  [AMTA](https://amta.org.au/lost-and-stolen-phones)
 
 The website itself uses no outside libraries.

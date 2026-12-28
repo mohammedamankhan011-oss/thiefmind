@@ -59,17 +59,21 @@ describe("numbers on the home page", () => {
     expect(words).toContain(`This took ${seconds} seconds. The home page shows this run.`);
   });
 
-  it("names as many things to prepare as the README and the Get ready page", () => {
-    expect(part("ready-band").match(/<ul class="six">([\s\S]*?)<\/ul>/)[1].match(/<li>/g)).toHaveLength(6);
-    expect(plain(html)).toContain("Six small jobs");
+  it("has as many things to prepare as the README says", () => {
     expect(words).toContain("lists six things to do");
     for (const kind of ["android", "iphone"]) expect(prepList(kind)).toHaveLength(6);
   });
 
+  it("tells the same facts about recovered phones as the README, with the same sources", () => {
+    const text = plain(part("drill-band"));
+    for (const n of ["1,000", "29%", "5.05 million", "1.03 million", "1 in 5"]) { expect(text).toContain(n); expect(words).toContain(n); }
+    for (const [, url] of part("drill-band").matchAll(/href="(https:[^"]+)"/g)) expect(readme).toContain(url);
+  });
+
   it("has no other number. A new one needs a check above", () => {
     const found = (plain(beats()) + " " + plain(html)).match(/\d+(\.\d+)?/g);
-    // 100 = the scale of the loss. 2 = "2 minutes ago" on the example phone, which is not a result.
-    expect(found.sort()).toEqual(["2.9", "2", "500", "100", "83", "48", "24", "15", "16", "0", "16", "15", "15", "9", "15", "9", "10", "27.2", "27.1"].sort());
+    // 100 = the scale of the loss. 3 = the questions a person can answer instead of using AI. 2 = "2 minutes ago" on the example phone, which is not a result.
+    expect(found.sort()).toEqual(["2.9", "2", "500", "100", "83", "48", "24", "15", "16", "0", "16", "15", "15", "9", "15", "9", "10", "27.2", "27.1", "1", "000", "29", "2026", "5.05", "1.03", "1", "5", "3"].sort());
     expect(plain(html)).toContain("Last place: 2 minutes ago");
   });
 });

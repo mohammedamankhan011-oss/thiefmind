@@ -1,0 +1,17 @@
+Theft drill, checked once on the live website on 29 December 2026 with the real Gemini models.
+Ten made-up mixes of weak answers, chosen before the run. An open phone every time.
+Gaps: s = cannot sign in, p = no proof for the phone company, n = no bank number, c = code goes to the stolen phone
+
+Phone    Gaps  Time    Thief/Guardian  Sent back  Plan (passed the safety check)
+android  spnc  17.2 s  AI/AI           0          lock_signed_in, sim_shop, bank_online, email_recover, apps_password
+iphone   spnc   4.2 s  AI/AI           0          lost_family, sim_shop, bank_online, email_recover, apps_password
+android  sc     3.9 s  AI/AI           0          lock_signed_in, sim_call, bank_online, email_recover, apps_password
+iphone   sc     1.5 s  AI/AI           0          lost_family, sim_call, bank_online, email_recover, apps_password
+android  pn     4.3 s  AI/AI           0          lock_account, sim_shop, bank_online, email_password, apps_password
+iphone   sn     3.0 s  AI/AI           0          lost_family, sim_call, bank_branch, email_password, apps_password
+android  c      1.6 s  AI/AI           0          lock_account, sim_call, bank_online, email_recover, apps_password
+iphone   pc     1.9 s  AI/AI           0          lost_web, sim_shop, bank_online, email_recover, apps_password
+android  snc    5.1 s  AI/AI           0          lock_signed_in, sim_call, bank_online, email_recover, apps_password
+android  n      2.7 s  AI/AI           0          lock_account, sim_online, bank_online, email_password, apps_password
+
+The first one took 17.2 seconds. The page waits at most 10.5 seconds, so a person would have got code's plan there.

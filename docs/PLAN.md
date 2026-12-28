@@ -72,6 +72,7 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no analytics. On
 | `public/check.js` | Hides secrets, checks the AI's answer, and reads simple messages without AI |
 | `public/moves.js` | The list of moves, the safety rules, and code's own plan |
 | `public/home.js` | The home page below the first screen. `tests/home.test.js` compares its numbers with the README |
+| `public/drill.js` | The theft drill: questions, fixes, the paper card, and official pages for blocking a phone |
 | `public/futures.js` | The "Two futures" screen |
 | `src/futures.ts` | Runs one theft twice, the averages, and the choice of the example |
 | `public/sim/` | The simulation from `src`, built for the browser with `npm run sim`. Do not edit by hand |
@@ -88,6 +89,10 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no analytics. On
 five doors: phone, SIM, bank, email and other apps. Family can do some steps through a link. The end page has a police
 complaint to copy. "Practice" is the same rescue, but its buttons do not open real sites. "Get ready" is a checklist for
 before a theft.
+
+**Theft drill.** Six questions, asked as if the phone were gone. A weak answer becomes a failed move, such as `lock_account`
+with `no_signin`, so `web/guardian.js` runs unchanged and must plan around several failures. The IMEI and backup questions
+have no move, so they lead only to a fix. The page guesses the country from the browser's language and sends it nowhere.
 
 **Two futures.** The same simulated theft, shown twice: nobody acts, and with the person's plan. Both sides use the same
 seed and settings. The nine things in the simulation become five doors: "Other" holds the payment app, photos, chats,
@@ -124,7 +129,7 @@ The AI only picks from fixed lists. Text written by the AI never reaches the pag
 - Message still not read: code reads simple English words. If it is unsure, the page asks the question.
 - No safe AI plan within 10 seconds: code makes the plan. The Thief agent may use at most 4 of those seconds.
 - The page always says why the AI was not used, for example no internet or too many requests.
-- "Skip AI" and the family page never use AI.
+- "Answer 3 questions instead" and the family page never use AI.
 
 **Tests**
 

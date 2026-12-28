@@ -51,7 +51,7 @@ textarea{resize:vertical;line-height:1.42}textarea::placeholder{color:#5d7174;op
 .rows button{min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--main);background:#fff;color:var(--main);font-weight:650;font-size:16px;flex:none}
 .who{display:flex;flex:none}.who button{border-radius:0}.who button:first-child{border-radius:10px 0 0 10px;border-right:0}.who button:last-child{border-radius:0 10px 10px 0}.who button[aria-pressed=true]{background:var(--main);color:#fff}
 .sect{display:grid;gap:8px}
-.btn.before{flex-direction:column;gap:2px;min-height:60px;padding-block:6px}.btn.before small{font-size:16px;font-weight:450;color:var(--mute)}
+.btn.before,.hero .btn.main{flex-direction:column;gap:2px;min-height:68px;padding-block:8px}.btn.before small,.hero .btn.main small{font-size:16px;font-weight:450;color:var(--mute)}.hero .btn.main small{color:#3d3210}
 .links{display:flex;flex-wrap:wrap;gap:0 24px;justify-content:center}.links .btn{width:auto;padding-inline:0}
 [data-screen=ready] main>.who button{min-height:48px;padding:0 22px;border:2px solid var(--main);background:#fff;color:var(--main);font-weight:650}[data-screen=ready] main>.who button:last-child{border-left:0}[data-screen=ready] main>.who button[aria-pressed=true]{background:var(--main);color:#fff}
 .prep li{align-items:flex-start;padding:12px 0}.prep button[aria-pressed=true]{background:var(--main);color:#fff}
@@ -142,16 +142,16 @@ summary{min-height:48px;display:flex;align-items:center;color:var(--main);font-w
 [data-landing] h1{font-size:35px;line-height:1.05;letter-spacing:-.025em;font-weight:800;text-wrap:balance}.hero>p,.beat p{color:var(--mist)}.hero .note{color:var(--ink)}
 .btn.lamp,.hero .btn.main{background:var(--lamp);border-color:var(--lamp);color:#0a2329}.btn.ghost,.hero .btn.before{background:var(--deep);border-color:#6f9da2;color:#fff}.hero .btn.before small{color:var(--mist)}.hero .btn.txt{color:#fff}
 [data-landing] :focus-visible{outline-color:var(--lamp)}.band:not(.ends) :focus-visible{outline-color:var(--main)}
-.beats{max-width:560px;margin:auto;padding-bottom:26vh}.beat{min-height:52vh;min-height:52svh;display:grid;align-content:center;gap:10px;opacity:.75;transition:opacity .4s}.beat.on{opacity:1}
+.beats{max-width:560px;margin:auto;padding-bottom:12vh}.beat{min-height:36vh;min-height:36svh;display:grid;align-content:center;gap:10px;opacity:.75;transition:opacity .4s}.beat.on{opacity:1}
 .beat h2{font-size:32px;line-height:1.08;letter-spacing:-.02em;font-weight:750}.beat p{font-size:19px;max-width:30em}
 #more{background:#fff;color:var(--ink);position:relative;z-index:3}
-.band{padding:64px 20px}.wide{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.two-col{gap:34px}.copy{display:grid;gap:16px;align-content:start;justify-items:start}
+.band{padding:48px 20px}.wide{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.two-col{gap:34px}.copy{display:grid;gap:16px;align-content:start;justify-items:start}
 #more h2{font-size:32px;line-height:1.08;letter-spacing:-.022em;font-weight:800;text-wrap:balance;max-width:16em}.band p{max-width:36em}#more .btn{width:auto;min-width:min(200px,100%);max-width:100%;padding-inline:26px}
 .log{border:2px solid var(--ink);border-radius:4px;padding:22px 20px;display:grid;gap:16px}.log h3{font-size:19px}.log li{display:grid;grid-template-columns:40px 1fr;gap:14px;padding-bottom:20px;position:relative}
 .log li::before{content:"";position:absolute;left:19px;top:40px;bottom:0;width:2px;background:var(--line)}.log li:last-child::before{display:none}.log li:last-child{padding:0}
 .log .i{width:40px;height:40px;padding:8px;border-radius:50%;background:var(--soft);color:var(--main)}.log .you .i{background:var(--ink);color:#fff}.log .stop .i{background:var(--lamp);color:var(--ink)}.log .ok .i{background:var(--main);color:#fff}
 .log q{display:block;font-size:22px;font-weight:650;line-height:1.25;margin-top:2px}
-.ready-band{background:var(--soft)}.six{display:grid;gap:12px 24px}.six li{display:flex;gap:12px;align-items:center;font-weight:650}.six .i{color:var(--main)}
+.ready-band{background:var(--soft)}
 .friend{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;justify-items:center}.friend .who button{min-height:48px;padding:0 20px;border:2px solid var(--main);background:#fff;color:var(--main);font-weight:650;font-size:17px}.friend .who button:last-child{border-left:0}.friend .who button[aria-pressed=true]{background:var(--main);color:#fff}
 .handset{width:min(248px,100%);padding:11px;border-radius:36px;background:var(--deep)}.screen{position:relative;height:430px;border-radius:26px;overflow:hidden;background:var(--night);color:#fff}.shut,.seen{position:absolute;inset:0;transition:transform .55s cubic-bezier(.3,.8,.3,1),visibility .55s}
 .shut{display:grid;align-content:center;justify-items:center;gap:14px;background:var(--night);z-index:1}.shut .i{width:44px;height:44px;color:var(--lamp)}.shut small{font-size:16px;color:var(--mist)}.dotrow{display:flex;gap:11px}.dotrow i{width:13px;height:13px;border-radius:50%;border:2px solid #7fa9ad}[data-pin=on] .shut{transform:translateY(-101%);visibility:hidden}[data-pin=off] .seen{visibility:hidden}
@@ -175,9 +175,8 @@ summary{min-height:48px;display:flex;align-items:center;color:var(--main);font-w
  [data-landing] main{grid-area:1/1;z-index:1;background:none;padding:0 0 0 5vw;width:44vw;max-width:none;margin:0}
  .hero{min-height:100vh;min-height:100dvh;align-content:center;margin:0;max-width:none;gap:20px;padding:80px 0 60px}[data-landing] h1{font-size:clamp(52px,5.4vw,88px);line-height:.98}.hero>p{font-size:21px}[data-landing] .end{justify-items:start}[data-landing] .hero .btn{max-width:380px}.hero .links{display:none}
  .beats{margin:0;padding-bottom:30vh}.beat{min-height:74vh;gap:16px}.beat h2{font-size:clamp(38px,3.6vw,56px)}.beat p{font-size:22px;max-width:22em}
- .band{padding:120px 5vw}#more h2{font-size:clamp(40px,3.8vw,58px)}.copy{gap:22px}.two-col{grid-template-columns:5fr 6fr;gap:7vw;align-items:start}.flip{align-items:center}.six{grid-template-columns:1fr 1fr}.log{padding:32px}.towers{gap:28px}.towers b{font-size:26px}.towers span{font-size:18px}.asked{padding-top:0}.last{padding:120px 5vw 48px}
+ .band{padding:120px 5vw}#more h2{font-size:clamp(40px,3.8vw,58px)}.copy{gap:22px}.two-col{grid-template-columns:5fr 6fr;gap:7vw;align-items:start}.flip{align-items:center}.log{padding:32px}.towers{gap:28px}.towers b{font-size:26px}.towers span{font-size:18px}.asked{padding-top:0}.last{padding:120px 5vw 48px}
 }
-@media(min-width:860px) and (max-width:1100px){.six{grid-template-columns:1fr}}
 /* Two futures at night. A lit room is in danger or taken, a closed one is safe, and a dark one is not reached yet. */
 .fnight{background:var(--night);color:#fff;border-radius:6px;padding:14px 10px 12px;overflow:hidden;display:grid;gap:8px}
 .fnight .fclock span{color:var(--mist)}.fh{overflow:visible}
@@ -190,3 +189,17 @@ summary{min-height:48px;display:flex;align-items:center;color:var(--main);font-w
 .fnews{color:#fff;min-height:3em}
 @media(max-width:380px){.fnight{padding:6px 2px 4px}.fnight .fpair{gap:8px}}
 @media(min-width:860px){.fnight{padding:20px 32px 18px}.fnews{min-height:1.5em}}
+
+/* the theft drill */
+[data-screen=drill] aside,[data-screen=drilled] aside{display:flex}[data-screen=drill] .pic,[data-screen=drilled] .pic{flex:none;height:min(30vh,220px)}
+[data-screen=drill] h1{text-wrap:balance}[data-screen=drill] main,[data-screen=drilled] main{padding-top:16px}
+.fixes{border-top:1px solid var(--line)}.fixes details{border-bottom:1px solid var(--line)}.fixes summary{min-height:58px;padding:8px 0;color:var(--ink);text-decoration:none;font-size:18px;line-height:1.25;list-style:none;justify-content:space-between;gap:14px}.fixes summary::-webkit-details-marker{display:none}.fixes summary::after{content:"+";color:var(--main);font-size:28px;font-weight:500;line-height:1}.fixes [open]>summary::after{content:"\2013"}
+.fixes details>:not(summary){margin-bottom:14px}.fixes a:not(.btn){display:inline-flex;align-items:center;min-height:44px;color:var(--main);font-weight:650;text-underline-offset:3px}
+#drillplan{display:grid;gap:10px}#drillplan .nums li{font-weight:500}
+.card{border:2px solid var(--ink);border-radius:6px;padding:18px;display:grid;gap:10px;background:#fff}.card h3{font-size:21px}.card ol{list-style:decimal;padding-left:22px;display:grid;gap:3px}
+.card dl{margin:0;display:grid;gap:12px}.card dl div{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:end;min-height:30px}.card dt{font-weight:600}.card dd{margin:0;border-bottom:1.5px solid var(--ink);height:1.3em}
+select{font:inherit;color:inherit;font-weight:500;width:100%;min-height:52px;padding:8px 12px;border:2px solid #8ba3a5;border-radius:12px;background:#fff}
+.drill-band{background:var(--night);color:#fff}.drill-band p{color:var(--mist)}.drill-band :focus-visible{outline-color:var(--lamp)!important}.why{display:grid;gap:26px}.why li{display:grid;gap:6px;padding-top:18px;border-top:2px solid #3b6b74}.why h3{font-size:22px;line-height:1.2;letter-spacing:-.01em}.why a{justify-self:start;display:inline-flex;align-items:center;min-height:44px;color:var(--lamp);font-weight:650;text-underline-offset:4px}
+@media(min-width:860px){[data-screen=drill] .pic,[data-screen=drilled] .pic{flex:1;height:auto}[data-screen=drilled] main{justify-content:flex-start}.why h3{font-size:25px}}
+/* Only the drill result prints as a card. Every other page prints as it is. */
+@media print{[data-screen=drilled]{font-size:14pt}[data-screen=drilled] :is(#top,aside,#more,dialog,main>:not(:has(#card)),.fixes>:not(#paper),#paper>:not(#card),main h2){display:none!important}[data-screen=drilled] :is(#app,main){display:block!important;min-height:0!important;padding:0!important;margin:0!important;max-width:none!important}#card{max-width:14cm}.card dl{gap:22px}}

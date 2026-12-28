@@ -1,11 +1,12 @@
 /* ThiefMind: help after a phone is stolen. Built from design/option-c.html.
    Progress stays in this browser tab, so a reload does not lose it.
-   "Skip AI" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
+   "Answer 3 questions instead" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
 import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
-import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
+import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, keep, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
 import { beats, more, openHome, showDay } from "./home.js";
 import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
+import { ANSWERS, QUESTIONS, cardHTML, doorOf, drillState, failedWords, gaps, guessPlace, newDrill, nextQuestion, placeHTML, question } from "./drill.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ICON = {
@@ -115,21 +116,23 @@ const reason = (r) => {
 const row = (ico, title, text) => `<li>${icon(ico)}<span>${title}<small>${text}</small></span></li>`;
 const list = (a) => `<ol>${a.map(x => `<li><span>${x}</span></li>`).join("")}</ol>`;
 const words = (t) => `<div class="say"><b>Say this</b><p>${esc(t)}</p><button data-copy="${esc(t)}">${icon("copy")}<span>Copy</span></button></div>`;
+/** Who did what in the agents' loop. memory is safe text. */
+function howRows(h, memory) {
+  const ai = (x) => x === "ai" ? "AI" : "Code", sent = h.rejected || [], titles = (p) => p.map(m => STEPS[m]().t).join(" \u2192 ");
+  return `${row("clock", "Memory", memory)}
+    ${row("open", `Thief agent (${ai(h.thiefBy)})`, `Its guess: the thief tries the ${LABEL[h.target].toLowerCase()} next.`)}
+    ${sent.map((r, n) => row("lock", `Guardian agent (AI), plan ${n + 1}`, esc(titles(r.plan)) || "An empty plan.") + row("open", "Safety check (Code): sent back", esc(r.broken.slice(0, 2).map(reason).join(" ")))).join("")}
+    ${row("lock", `Guardian agent (${ai(h.planBy)})${sent.length && h.planBy === "ai" ? `, plan ${sent.length + 1}` : ""}`, h.planBy === "ai" ? sent.length ? "It fixed the plan." : "It remembered what failed and wrote a new plan." : sent.length ? "The AI did not give a safe plan, so code made it." : `${whyCode(h.failed)} So code made the plan.`)}
+    ${row("check", "Safety check (Code): passed", "This plan follows every rule.")}`;
+}
 const SHEETS = {
   sim:() => ["Call the phone company",words(simWords()) + `<p class="mute">They may check who you are. Never read out a code that came by text.</p>`],
   email:() => ["Protect the email",list(["Open a private window in this browser.","Type the email\u2019s web address yourself.","Change the password there. Never type it on this page.","Open the security page. Sign out every device you do not have."])],
   recover:() => ["Recover the email",list(["Go to the email\u2019s own sign-in page.","Tap \u201cForgot password\u201d.","Choose a backup email or a trusted device.","If nothing works, tell the bank not to trust that email."])],
   apps:() => ["Do these in order",list(["Payment and shopping apps","Chat apps. Warn friends not to send money.","Photos and cloud storage","Social media","Saved passwords"]) + "<p class=\"mute\">On each official website, change the password and sign out the stolen phone.</p>"],
   practice:(label) => ["This is practice",`<p>In a real emergency, this button would do this: <b>${esc(label)}</b>.</p><p>Close this, then tap Done.</p>`],
-  how:() => {
-    const h = s.how, ai = (x) => x === "ai" ? "AI" : "Code", sent = h.rejected || [], titles = (p) => p.map(m => STEPS[m]().t).join(" \u2192 ");
-    return ["How we changed the plan",`<ul class="rows">
-    ${row("clock", "Memory", `What failed so far: ${s.tried.map(x => `${STEPS[x.move]().t} (${WRONG[x.problem].toLowerCase()})`).map(esc).join(", ")}.`)}
-    ${row("open", `Thief agent (${ai(h.thiefBy)})`, `Its guess: the thief tries the ${LABEL[h.target].toLowerCase()} next.`)}
-    ${sent.map((r, n) => row("lock", `Guardian agent (AI), plan ${n + 1}`, esc(titles(r.plan)) || "An empty plan.") + row("open", "Safety check (Code): sent back", esc(r.broken.slice(0, 2).map(reason).join(" ")))).join("")}
-    ${row("lock", `Guardian agent (${ai(h.planBy)})${sent.length && h.planBy === "ai" ? `, plan ${sent.length + 1}` : ""}`, h.planBy === "ai" ? sent.length ? "It fixed the plan." : "It remembered what failed and wrote a new plan." : sent.length ? "The AI did not give a safe plan, so code made it." : `${whyCode(h.failed)} So code made the plan.`)}
-    ${row("check", "Safety check (Code): passed", "This plan follows every rule.")}</ul>
-    <h3>Your plan now</h3>${list(plan().map(m => esc(STEPS[m]().t)))}`]; },
+  how:() => ["How we changed the plan",`<ul class="rows">${howRows(s.how, `What failed so far: ${s.tried.map(x => `${STEPS[x.move]().t} (${WRONG[x.problem].toLowerCase()})`).map(esc).join(", ")}.`)}</ul>
+    <h3>Your plan now</h3>${list(plan().map(m => esc(STEPS[m]().t)))}`],
   call:() => ["Find the right number","<p>Look on the back of the card, or on the bank\u2019s official website.</p><p>Do not use a number from a message, an advert or a search result.</p>"],
 };
 function sheet(name, label) {
@@ -175,8 +178,18 @@ function drawPrep() {
   $("#line").textContent = next ? "Close every door before a thief comes." : "Every door is closed.";
   $(".steps").innerHTML = ORDER.map(i => `<li class="${prepDone(i) ? "safe" : ""}">${LABEL[i]}<small>${prepDone(i) ? "Ready" : "Not yet"}</small></li>`).join("");
 }
+function drawDrill() {
+  // A finished drill that is opened again shows its first page, so the house starts again too.
+  const d = document.body.dataset.screen === "drill" && s.drill && !nextQuestion(s.drill) ? null : s.drill, q = d ? nextQuestion(d) : QUESTIONS[0], open = d ? gaps(d).map(g => doorOf(g.id)).filter(Boolean) : [], at = q ? d ? doorOf(q) : "" : open[0] || "";
+  const shut = (i) => d?.a[QUESTIONS.find(x => doorOf(x) === i)] === "yes";
+  for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${shut(i) ? "safe" : ""} ${at === i ? "next" : ""}`);
+  movePerson(at || (q || open.length ? "" : "gone")); $("#person").style.opacity = q || open.length ? 1 : .25; $("#mark").setAttribute("d", "");
+  $("#line").textContent = q ? "Put your phone face down." : open.length ? "The lit rooms are where you get stuck." : "Every door is closed.";
+  $(".steps").innerHTML = ORDER.map(i => `<li class="${shut(i) ? "safe" : ""}">${LABEL[i]}<small>${shut(i) ? "Ready" : open.includes(i) ? "Stuck" : "Not asked"}</small></li>`).join("");
+}
 function drawSide() {
   if (document.body.dataset.screen === "ready") return drawPrep();
+  if (["drill","drilled"].includes(document.body.dataset.screen)) return drawDrill();
   const home = document.body.dataset.screen === "home" || !(ready() || s.helper), t = home ? "" : target(), left = ORDER.filter(i => !closed(i));
   for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${!home && closed(i) ? "safe" : ""} ${t === i ? "next" : ""} ${s.family.includes(i) ? "help" : ""}`);
   movePerson(home ? "" : t || "gone"); $("#person").style.opacity = !home && !t ? .25 : 1;
@@ -253,6 +266,32 @@ async function replan(problem, note = "") {
   if (left) show(); else go(nextJob() ? "rescue" : "finish");
 }
 
+/* ---------- The theft drill: the same agents plan the rescue this person would need. ---------- */
+let drilling = null;
+async function planDrill() {
+  const d = s.drill, { state:st, note } = drillState(d);
+  if (d.how || drilling?.d === d || !st.tried.length) return;
+  drilling?.stop.abort(); // The answers changed, so the older plan is no use.
+  const mine = new AbortController(), timer = setTimeout(() => mine.abort(), PLAN_WAIT_MS);
+  drilling = {d,stop:mine};
+  const { got, failed } = await askServer("/api/guardian", {state:st,note}, mine.signal, (v) => checkGuardian(v, st));
+  clearTimeout(timer);
+  if (drilling?.d === d) drilling = null;
+  if (s.drill !== d) return; // A new drill has started.
+  d.how = got || {target:codeTarget(st),plan:codePlan(st),thiefBy:"code",planBy:"code",fixes:0};
+  d.how.failed = failed || "busy"; save();
+  if (document.body.dataset.screen === "drilled") { $("#drillplan").innerHTML = drillPlan(); $("#card").innerHTML = cardHTML(drillMoves()); }
+}
+const drillMoves = () => (s.drill.how?.plan || codePlan(drillState(s.drill).state)).map(m => `<b>${LABEL[MOVES[m].job]}:</b> ${esc(STEPS[m]().t)}`);
+function drillPlan() {
+  const d = s.drill, stuck = failedWords(d);
+  if (!stuck.length) return "<p>No step of the rescue would fail, so the normal plan works for you.</p>";
+  if (!d.how) return `<p role="status">Two AI agents are planning a rescue around these gaps\u2026</p>`;
+  return `<p>${d.how.planBy === "ai" ? "Two AI agents looked at where you get stuck, and code checked their plan. This rescue avoids those steps." : `${whyCode(d.how.failed)} So code made this plan. It avoids the steps where you get stuck.`}</p><ol class="nums">${drillMoves().map(t => `<li>${t}</li>`).join("")}</ol>
+    <details><summary>How the agents decided</summary><ul class="rows">${howRows(d.how, esc(stuck.join(" ")))}</ul></details>`;
+}
+const place = () => s.place ?? guessPlace(navigator.language);
+
 /* ---------- Screens ---------- */
 const ASK = {
   ask1:{q:"Which phone was stolen?",a:[["android","Android","Samsung, Google, Xiaomi and most others","phone"],["iphone","iPhone","Made by Apple","phone"]]},
@@ -262,7 +301,7 @@ const ASK = {
 const HELP = {android:["Google\u2019s help page","https://support.google.com/android/answer/15146908"],iphone:["Apple\u2019s help page","https://support.apple.com/guide/personal-safety/ips93055ab1a/web"]};
 const prepKind = () => s.prepKind || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : "android");
 const prepList = () => listFor(prepKind()), prepDone = (job) => doorReady(s, prepKind(), job);
-const BACK = {ready:"home",tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue",wrong:"rescue"};
+const BACK = {drill:"home",drilled:"drill",ready:"home",tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue",wrong:"rescue"};
 /** The doors in the person's order for Two futures: what is done, then what is planned. null if there is no plan yet. */
 const myOrder = () => ready() ? [...new Set([...Object.keys(s.done).filter(i => s.done[i] === "yes"), ...plan().map(m => MOVES[m].job)])] : null;
 let stopFutures = null;
@@ -281,8 +320,22 @@ const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask
 const SCREEN = {
   futures:() => `<h1 tabindex="-1">Two futures</h1><p>Loading\u2026</p>`,
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><button class="btn two before" data-go="ready"><small>Still have your phone?</small>Get ready before a theft</button><div class="links"><button class="btn txt" data-go="futures">Two futures</button><button class="btn txt" data-start="practice">Practice</button></div></div></div>${beats()}`,
-  ready:() => { const k = prepKind(), all = prepList(), n = all.filter(p => s.prep.includes(p[0])).length; return `<h1 tabindex="-1">Get ready before a theft</h1><p>Do these now, while you still have your phone. Together they close every door.</p>
+    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button></div></div>${beats()}`,
+  drill:() => {
+    const d = s.drill, id = d && nextQuestion(d);
+    if (!id) return `<h1 tabindex="-1">Your phone was just stolen</h1><p>Not really. This is a drill, like a fire drill. Put your phone face down and do not touch it. If you are reading this on it, just pretend.</p><p>Six quick questions show where you would get stuck.</p>
+      <div class="choice">${[["android","Android","Samsung, Google, Xiaomi and most others"],["iphone","iPhone","Made by Apple"]].map(([v,t,h]) => `<button data-drill="${v}">${icon("phone")}<div>${t}<span>${h}</span></div></button>`).join("")}</div>
+      <p class="mute">At the end, Google Gemini gets your phone type and which steps failed. Nothing else is sent.</p>`;
+    const { q, a } = question(id, d.kind);
+    return `<p class="mute">${QUESTIONS.indexOf(id) + 1} of ${QUESTIONS.length}</p><h1 tabindex="-1">${q}</h1><div class="choice">${a.map(([v,t,h]) => `<button data-answer="${v}">${icon(v === "yes" ? "check" : v === "no" ? "open" : "help")}<div>${t}${h ? `<span>${h}</span>` : ""}</div></button>`).join("")}</div>`; },
+  drilled:() => { const g = gaps(s.drill); return `<h1 tabindex="-1">${g.length ? `You would get stuck ${g.length === 1 ? "once" : `${g.length} times`}` : "You would get through this"}</h1>
+    ${g.length ? `<section class="sect"><h2>Fix ${g.length === 1 ? "this" : "these"} tonight</h2><p>Start with the first one. Tap it to see how.</p><div class="fixes">${g.map((x, n) => `<details${n ? "" : " open"}><summary>${x.fix}</summary><p>${x.stuck} ${x.how}</p>${x.link ? `<a href="${x.link[1]}" target="_blank" rel="noopener noreferrer">Open ${x.link[0]}</a>` : ""}</details>`).join("")}</div></section>` : "<p>You answered yes to all six. Check once that each answer is really true.</p>"}
+    <section class="sect"><h2>If it happened tonight</h2><div id="drillplan" aria-live="polite">${drillPlan()}</div></section>
+    <section class="sect"><h2>Keep these for later</h2><div class="fixes">
+      <details id="paper"><summary>A paper card that no thief can take</summary><p>Print it or copy it by hand. Fill it in, keep it at home, and give a photo of it to someone you trust.</p><div id="card">${cardHTML(drillMoves())}</div><button class="btn two" data-print>Print the card</button></details>
+      <details><summary>How to block a stolen phone in your country</summary><p>Tracking often stops when the phone is switched off. The IMEI is what still links a found phone to you. We cannot promise that yours comes back.</p><div id="where" class="sect">${placeHTML(place(), icon)}</div></details></div></section>
+    <div class="end"><button class="btn" data-go="ready">See the full Get ready list</button><button class="btn txt" data-start="practice">Practise a whole rescue</button></div>`; },
+  ready:() => { const k = prepKind(), all = prepList(), n = all.filter(p => s.prep.includes(p[0])).length; return `<h1 tabindex="-1">Get ready before a theft</h1><p>Do these now, while you still have your phone. Together they close every door.</p><button class="btn two" data-go="drill">Not sure where to start? Take the theft drill</button>
     <div class="who" role="group" aria-label="Your phone">${[["android","Android"],["iphone","iPhone"]].map(([v,t]) => `<button data-prepkind="${v}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>
     <p class="mute" role="status">${n === all.length ? "All done. Every door is closed." : `${n} of ${all.length} done`}</p>
     <ul class="rows prep">${all.map(([id,job,t,b]) => `<li>${icon(s.prep.includes(id) ? "check" : job)}<span>${t}<small>${b}</small></span><button data-prep="${id}" aria-pressed="${s.prep.includes(id)}" aria-label="Done: ${t}">Done</button></li>`).join("")}</ul>
@@ -291,7 +344,7 @@ const SCREEN = {
     <a class="btn two" href="${HELP[k][1]}" target="_blank" rel="noopener noreferrer">Open ${HELP[k][0]}${icon("out")}</a>
     <p class="mute">Menus can look different on some phones. Search Settings for \u201ctheft\u201d if you cannot find one. We cannot check your settings. Your ticks stay in this tab.</p>`; },
   tell:() => `<h1 tabindex="-1">What happened?</h1><label for="text">Tell us what happened<textarea id="text" rows="4" maxlength="600" placeholder="Example: A man on a bike took my phone from my hand at the bus stop.">${esc(s.text)}</textarea></label>
-    <p class="mute">We put this in your police complaint. You can leave it empty.</p><div class="note"><b>Your message is sent to Google Gemini</b>, an AI that reads it for you. Never type a password, PIN, code or account number here.</div><div class="end"><button class="btn" data-read aria-live="polite">Next</button><button class="btn txt" data-skip>Skip AI</button></div>`,
+    <div class="note"><b>Google Gemini, an AI, reads your message.</b> Never type a password, PIN, code or account number here. We also use it for your police complaint.</div><div class="end"><button class="btn" data-read aria-live="polite">Next</button><button class="btn two" data-skip>Answer 3 questions instead</button></div>`,
   understood:() => { const known = ASKS.filter(id => !s.qs.includes(id)); return `<h1 tabindex="-1">Here is what I understood</h1>${s.byCode ? `<div class="note">${whyCode(s.byCode)} Simple code read your message, so please check it carefully.</div>` : ""}
     ${known.length ? `<p>Is this right? Change anything that is wrong.</p><ul class="rows">${known.map(id => `<li>${icon(ABOUT[id][1])}<span>${answer(id)}<small>${ABOUT[id][0]}</small></span><button data-go="${id}" aria-label="Change: ${ABOUT[id][0]}">Change</button></li>`).join("")}</ul>` : ""}
     ${s.ai.done.length ? `<section class="sect"><h2>Did you already do this?</h2><p class="mute">Tap Yes only if you are sure. If not, the step stays on your list.</p><ul class="rows">${s.ai.done.map(i => `<li>${icon(i)}<span>${SAFE[i]}</span><div class="who" role="group" aria-label="${SAFE[i]}?">${["yes","no"].map(v => `<button data-claim="${i}" data-did="${v}" aria-pressed="${s.ai.said[i] === v}">${v === "yes" ? "Yes" : "No"}</button>`).join("")}</div></li>`).join("")}</ul></section>` : ""}
@@ -310,6 +363,7 @@ const SCREEN = {
     ${fam.length ? `<section class="sect"><h2>With your family</h2><ul class="rows">${fam.map(i => `<li class="open">${icon("family")}<span>${JOB[i]}</span><button data-famdone="${i}">Done</button></li>`).join("")}</ul></section>` : ""}
     ${s.helper ? `<section class="sect"><h2>Tell your family</h2>${words(`I helped with the stolen phone. Done: ${ok.map(i => safe(i)).join(", ") || "nothing yet"}. Still open: ${open.map(i => LABEL[i]).join(", ") || "nothing"}.`).replace("Say this","Send this")}</section>`
       : `<section class="sect"><h2>Your police complaint</h2><label for="complaint"><span class="mute" style="font-weight:450">Fill in the blank lines on the police form, not here.${told() === s.text.trim() ? "" : " <b>We hid private numbers and codes. Please check the text.</b>"}</span><textarea id="complaint" rows="13">${esc(complaint())}</textarea></label><button class="btn" data-copyfrom="complaint">${icon("copy")}<span>Copy complaint</span></button></section>`}
+    ${s.helper ? "" : `<section class="sect"><h2>Block the phone itself</h2><p>Blocking the SIM does not block the phone. The IMEI does, and it links a found phone to you.</p><div id="where" class="sect">${placeHTML(place(), icon)}</div></section>`}
     <div class="note">Do not open links that say your phone was found. Never share a code.</div>
     ${s.helper ? "" : `<section class="sect"><h2>What if nobody had acted?</h2><button class="btn two" data-go="futures">See two futures</button></section>`}
     <section class="sect"><h2>Before you give this phone back</h2><p>Sign out of every account you opened. Then clear this page.</p><button class="btn two" data-clear>Clear this page</button></section>`; },
@@ -332,7 +386,7 @@ function drawTop(screen) {
   const list = mine(), n = Math.min(list.length, list.filter(i => s.done[i]).length + 1), tag = s.practice && screen !== "home" ? "Practice" : "";
   const left = screen === "home" ? '<span class="name">ThiefMind</span>' : `<button data-back>${icon("back")}Back</button>`;
   const mid = screen === "rescue" ? `${tag ? "Practice: " : "Step "}${n} of ${list.length}` : tag;
-  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : landing(screen) ? `<nav class="r" aria-label="Pages"><button data-go="ready">Get ready</button><button data-go="futures">Two futures</button><button data-start="practice">Practice</button></nav>` : "<span></span>"}`;
+  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : landing(screen) ? `<nav class="r" aria-label="Pages"><button data-how>How it works</button></nav>` : "<span></span>"}`;
 }
 /** The full home page. A family helper gets only the short one. */
 const landing = (screen) => screen === "home" && !s.helper;
@@ -343,7 +397,8 @@ function show() {
   let screen = location.hash.slice(1) || "home";
   if (!SCREEN[screen] && !ASK[screen] && screen !== "rescue") screen = "home";
   if (["rescue","bank","family","finish","wrong"].includes(screen) && !(s.helper ? s.kind : ready())) screen = "home";
-  if (screen === "futures" && s.helper) screen = "home";
+  if (["futures","drill","drilled"].includes(screen) && s.helper) screen = "home";
+  if (screen === "drilled" && !(s.drill && !nextQuestion(s.drill))) screen = "drill";
   if (screen === "understood" && !s.ai) screen = "tell";
   if (screen === "wrong" && !MOVES[s.failing]) screen = "rescue";
   if (screen === "bank" && now() !== "bank") screen = "rescue";
@@ -355,6 +410,7 @@ function show() {
   $("main").innerHTML = screen === "rescue" ? `<div id="step" class="fade" aria-live="polite">${stepHTML()}</div>` : ASK[screen] ? askHTML(screen) : SCREEN[screen]();
   const c = $("#complaint"); if (c) c.style.height = c.scrollHeight + 6 + "px";
   if (screen === "futures") showFutures();
+  if (screen === "drilled") planDrill();
   document.body.toggleAttribute("data-landing", landing(screen));
   const rest = $("#more"); rest.hidden = !landing(screen);
   if (landing(screen) && !rest.innerHTML) rest.innerHTML = more(icon);
@@ -379,16 +435,22 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
   // The second tap of a double tap must not press a button on the next screen. Keyboard clicks have detail 0.
-  if (["start","go","back","pick","read","skip","wrong","other","done","fail","retry","famdone"].some(k => k in d)) {
+  if (["start","go","back","pick","read","skip","wrong","other","done","fail","retry","famdone","drill","answer"].some(k => k in d)) {
     if (e.detail && e.timeStamp - lastTap < 500) return;
     if (e.detail) lastTap = e.timeStamp;
   }
-  if (d.start) { badLink = false; s = {...fresh(),practice:d.start === "practice",at:Date.now(),prep:s.prep,prepKind:s.prepKind}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
+  if (d.start) { badLink = false; s = {...fresh(),practice:d.start === "practice",at:Date.now(),...keep(s)}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
   else if (d.go) { if (d.go === "futures") s.from = document.body.dataset.screen; go(d.go); }
   else if ("back" in d) {
     const at = document.body.dataset.screen;
     // On the rescue screen, Back undoes the last answer.
     if (at === "futures") go(s.from || "home");
+    else if (s.drill && (at === "drilled" || at === "drill" && nextQuestion(s.drill))) {
+      // Back takes away the last answer, or the phone type.
+      const last = QUESTIONS.findLast(id => s.drill.a[id]);
+      s.drill = last ? {...s.drill,a:Object.fromEntries(Object.entries(s.drill.a).filter(([id]) => id !== last)),how:null} : null;
+      scrollTo(0,0); go("drill");
+    }
     else if (at === "rescue" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); show(); }
     else if (at === "finish" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); go(now() ? "rescue" : "family"); }
     else if (at === "finish" && !now()) go(s.helper ? "home" : s.qs.at(-1) || start());
@@ -396,6 +458,10 @@ document.addEventListener("click", (e) => {
   }
   else if (d.pick) {
     const id = document.body.dataset.screen; pick(s, id, d.pick); go(afterAsk(id)); }
+  else if (d.drill) { s.drill = newDrill(d.drill); scrollTo(0,0); show(); }
+  else if (ANSWERS.includes(d.answer)) { s.drill.a[nextQuestion(s.drill)] = d.answer; scrollTo(0,0); go(nextQuestion(s.drill) ? "drill" : "drilled"); }
+  else if ("print" in d) print();
+  else if ("how" in d) $(".beats").scrollIntoView();
   else if ("read" in d) read();
   else if ("skip" in d) byHand("", true);
   else if (d.wrong) replan(d.wrong);
@@ -424,8 +490,11 @@ function share(b) {
   if (navigator.share && location.protocol.startsWith("http")) navigator.share({title:"Help with a stolen phone",text:"My phone was stolen. Please do these steps for me.",url}).catch(() => {});
   else copy(url, b).then(() => { if (l.textContent === "Copied") l.textContent = "Link copied"; });
 }
+document.addEventListener("change", (e) => { if (e.target.id !== "place") return; s.place = e.target.value; save(); $("#where").innerHTML = placeHTML(s.place, icon); $("#place").focus({preventScroll:true}); });
 document.addEventListener("input", (e) => { if (e.target.id === "text") { s.text = e.target.value; save(); } });
 $(".pic").innerHTML = houseSVG();
 if (helpLink || badLink) history.replaceState(null,"","#home");
+// A closed section prints nothing, so the browser's own print command needs the card open.
+addEventListener("beforeprint", () => { const p = $("#paper"); if (p) p.open = true; });
 addEventListener("hashchange", () => /^#help=/.test(location.hash) ? location.reload() : show());
 show();

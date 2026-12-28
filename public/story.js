@@ -10,13 +10,16 @@ export const FIELD = {ask1:"kind",ask2:"lock",ask3:"ago"};
    picked: answers the person chose, which reading the message again must not change.
    byCode: why code read the message instead of AI (a key of WHY), or "".
    from: the page that opened Two futures, for Back.
+   drill: the answers of the theft drill, or null. place: the country for blocking the phone, or null before a choice.
    qs: the questions to ask. ai: what was read, or null. note: shown above the first question. */
 export const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},via:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:"",noAI:false,
-  tried:[],plan:[],target:"",how:null,failing:"",story:null,byCode:"",picked:[],from:"",prep:[],prepKind:""});
+  tried:[],plan:[],target:"",how:null,failing:"",story:null,byCode:"",picked:[],from:"",prep:[],prepKind:"",drill:null,place:null});
+/** What belongs to the person and not to one theft: the Get ready ticks, the theft drill and the country. */
+export const keep = ({ prep, prepKind, drill, place }) => ({prep,prepKind,drill,place});
 
 /** A changed message is a new story, so nothing from the old one may stay: no answers, done steps or failed moves. */
 export function newStory(s) {
-  const next = s.story !== null && s.story !== s.text ? {...fresh(),practice:s.practice,at:s.at,text:s.text,prep:s.prep,prepKind:s.prepKind} : s;
+  const next = s.story !== null && s.story !== s.text ? {...fresh(),practice:s.practice,at:s.at,text:s.text,...keep(s)} : s;
   next.story = next.text;
   return next;
 }
