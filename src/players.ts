@@ -28,11 +28,10 @@ export const CHECKLIST: readonly ItemId[] = [
   "chats",
 ];
 
-/** Goes down the whole list once, then returns to anything that failed. */
-export const checklistGuardian: Player<GuardianOption> = {
-  name: "checklist",
+/** Goes down a whole list once, then returns to anything that failed. */
+export const listGuardian = (order: readonly ItemId[], name: string): Player<GuardianOption> => ({
+  name,
   choose: (options) =>
-    [...options].sort(
-      (a, b) => a.attempts - b.attempts || CHECKLIST.indexOf(a.target) - CHECKLIST.indexOf(b.target),
-    )[0]!,
-};
+    [...options].sort((a, b) => a.attempts - b.attempts || order.indexOf(a.target) - order.indexOf(b.target))[0]!,
+});
+export const checklistGuardian = listGuardian(CHECKLIST, "checklist");

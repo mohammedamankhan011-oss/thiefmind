@@ -33,7 +33,8 @@ export function createSite(understand, guardian) {
       if (req.method !== "GET" && req.method !== "HEAD") return end(405);
       const name = path === "/" ? "index.html" : path.slice(1);
       // Only files that are really in public/ can be opened.
-      if (!readdirSync(new URL("public/", root)).includes(name)) return end(404, "Not found");
+      const files = readdirSync(new URL("public/", root), { recursive: true }).map((file) => file.replaceAll("\\", "/"));
+      if (!TYPES[extname(name)] || !files.includes(name)) return end(404, "Not found");
       res.setHeader("cache-control", "no-store");
       return end(200, readFileSync(new URL(`public/${name}`, root)), TYPES[extname(name)]);
     } catch {

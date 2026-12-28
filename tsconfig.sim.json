@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": false, "module": "ES2022", "moduleResolution": "bundler", "rootDir": "src", "outDir": "public/sim", "newLine": "lf" },
+  "include": [],
+  "files": ["src/futures.ts"]
+}

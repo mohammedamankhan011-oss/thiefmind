@@ -33,8 +33,11 @@ export interface FightResult {
 export interface FightInput {
   seed: number;
   settings: Settings;
-  guardian: Player<GuardianOption>;
+  /** null = nobody acts: the owner never notices and never does anything. */
+  guardian: Player<GuardianOption> | null;
   thief?: Player<ThiefOption>;
+  /** Called at the start and after every change, so a page can draw the fight. It cannot change anything. */
+  watch?: (minute: number, statuses: Readonly<Statuses>) => void;
 }
 
 const OWNER_ACTIONS: Record<ItemId, string> = {
@@ -62,7 +65,7 @@ export function calculateLoss(statuses: Statuses, everTaken: ReadonlySet<ItemId>
   return (100 * lost) / total;
 }
 
-export function runFight({ seed, settings, guardian, thief = simpleThief }: FightInput): FightResult {
+export function runFight({ seed, settings, guardian, thief = simpleThief, watch }: FightInput): FightResult {
   const length = CONFIG.fight.lengthMinutes.value;
   const setupRng = createRng(seed, "setup");
   const thiefRng = createRng(seed, "thief");
@@ -92,6 +95,7 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
     everTaken.add("phone");
   }
   statuses = refreshExposure(statuses, settings);
+  watch?.(0, statuses);
   log(0, "Story", `The phone is snatched while ${settings.snatchedUnlocked ? "unlocked" : "locked"}.`);
   if (autoLocked) log(0, "Story", "Theft protection notices the snatch and locks the screen.");
 
@@ -131,6 +135,7 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
       } else if (lucky) {
         everTaken.add(option.target);
         const extra = setStatus(option.target, "taken");
+        watch?.(minute, statuses);
         log(minute, "Thief", `succeeds. TAKEN: ${name}.${extra}`);
       } else {
         log(minute, "Thief", `fails to get ${name}.`);
@@ -145,6 +150,7 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
       const chance = wasTaken ? odds.chanceIfTaken.value : odds.chance.value;
       if (guardianRng() < chance) {
         setStatus(target, "locked");
+        watch?.(minute, statuses);
         log(minute, "Owner", `succeeds. ${wasTaken ? "WON BACK and LOCKED" : "LOCKED"}: ${ITEM_NAMES[target]}.`);
       } else {
         log(minute, "Owner", `fails to secure ${ITEM_NAMES[target]}.`);
@@ -153,8 +159,8 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
     }
 
     // 2. The owner's story.
-    if (minute === noticeMinute) log(minute, "Owner", "notices the phone is gone and looks for a device to borrow.");
-    if (minute === ownerReadyMinute) log(minute, "Owner", "has a borrowed device and starts fighting back.");
+    if (guardian && minute === noticeMinute) log(minute, "Owner", "notices the phone is gone and looks for a device to borrow.");
+    if (guardian && minute === ownerReadyMinute) log(minute, "Owner", "has a borrowed device and starts fighting back.");
 
     // 3. Start new moves, but only ones that can finish before time runs out.
     if (!thiefMove) {
@@ -177,7 +183,7 @@ export function runFight({ seed, settings, guardian, thief = simpleThief }: Figh
         log(minute, "Thief", `${option.description}... (${option.minutes} min)`);
       }
     }
-    if (!ownerMove && minute >= ownerReadyMinute) {
+    if (guardian && !ownerMove && minute >= ownerReadyMinute) {
       const options = ITEM_IDS.filter((id) => statuses[id] !== "locked")
         .map((id): GuardianOption => ({
           target: id,
