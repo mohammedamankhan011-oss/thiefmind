@@ -18,6 +18,7 @@ const ICON = {
   back:'<path d="M15 5l-7 7 7 7"/>', check:'<path d="M5 13l5 5 9-11"/>', open:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 16h.01"/>',
   family:'<circle cx="8.5" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.5-6.5 6-6.5s6 2.5 6 6.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14c2.5.8 4 3 4 6"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>', call:'<path d="M5 3h4l2 5-2.5 2a12 12 0 0 0 5.5 5.5l2-2.5 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+  play:'<path d="M7 4.5l12 7.5-12 7.5z"/>', pause:'<path d="M8 5v14M16 5v14"/>',
   out:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.8h.01"/>',
 };
 const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -250,18 +251,30 @@ const HELP = {android:["Google\u2019s help page","https://support.google.com/and
 const prepKind = () => s.prepKind || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : "android");
 const prepList = () => listFor(prepKind()), prepDone = (job) => doorReady(s, prepKind(), job);
 const BACK = {ready:"home",tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue",wrong:"rescue"};
+/** The doors in the person's order for Two futures: what is done, then what is planned. null if there is no plan yet. */
+const myOrder = () => ready() ? [...new Set([...Object.keys(s.done).filter(i => s.done[i] === "yes"), ...plan().map(m => MOVES[m].job)])] : null;
+let stopFutures = null;
+function showFutures() {
+  let left = false; stopFutures = () => { left = true; };
+  import("./futures.js").then(({ openFutures }) => {
+    if (left) return;
+    stopFutures = openFutures($("main"), {lock:s.lock,order:myOrder(),icons:ICON,icon}); $("main h1").focus({preventScroll:true});
+  }, () => { if (!left) $("main").innerHTML = `<h1 tabindex="-1">Two futures</h1><p role="alert">This page could not load. Check the internet, then reload the page.</p>`; });
+}
 const start = () => s.ai ? "understood" : "tell";
 const afterAsk = (id) => s.qs.includes(id) ? s.qs[s.qs.indexOf(id) + 1] || "rescue" : start();
 const beforeAsk = (id) => s.qs[s.qs.indexOf(id) - 1] || start();
 const answer = (id) => ASK[id].a.find(([v]) => v === s[FIELD[id]])?.[1] || "";
 const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask3:["How long ago","clock"]};
 const SCREEN = {
+  futures:() => `<h1 tabindex="-1">Two futures</h1><p>Loading\u2026</p>`,
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><div class="links"><button class="btn txt" data-go="ready">Get ready</button><button class="btn txt" data-start="practice">Practice</button></div></div>`,
+    : `${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><div class="links"><button class="btn txt" data-go="ready">Get ready</button><button class="btn txt" data-go="futures">Two futures</button><button class="btn txt" data-start="practice">Practice</button></div></div>`,
   ready:() => { const k = prepKind(), all = prepList(), n = all.filter(p => s.prep.includes(p[0])).length; return `<h1 tabindex="-1">Get ready before a theft</h1><p>Do these now, while you still have your phone. Together they close every door.</p>
     <div class="who" role="group" aria-label="Your phone">${[["android","Android"],["iphone","iPhone"]].map(([v,t]) => `<button data-prepkind="${v}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>
     <p class="mute" role="status">${n === all.length ? "All done. Every door is closed." : `${n} of ${all.length} done`}</p>
     <ul class="rows prep">${all.map(([id,job,t,b]) => `<li>${icon(s.prep.includes(id) ? "check" : job)}<span>${t}<small>${b}</small></span><button data-prep="${id}" aria-pressed="${s.prep.includes(id)}" aria-label="Done: ${t}">Done</button></li>`).join("")}</ul>
+    <button class="btn two" data-go="futures">See why it helps: Two futures</button>
     <a class="btn two" href="${HELP[k][1]}" target="_blank" rel="noopener noreferrer">Open ${HELP[k][0]}${icon("out")}</a>
     <p class="mute">Menus can look different on some phones. Search Settings for \u201ctheft\u201d if you cannot find one. We cannot check your settings. Your ticks stay in this tab.</p>`; },
   tell:() => `<h1 tabindex="-1">What happened?</h1><label for="text">Tell us what happened<textarea id="text" rows="4" maxlength="600" placeholder="Example: A man on a bike took my phone from my hand at the bus stop.">${esc(s.text)}</textarea></label>
@@ -285,6 +298,7 @@ const SCREEN = {
     ${s.helper ? `<section class="sect"><h2>Tell your family</h2>${words(`I helped with the stolen phone. Done: ${ok.map(i => safe(i)).join(", ") || "nothing yet"}. Still open: ${open.map(i => LABEL[i]).join(", ") || "nothing"}.`).replace("Say this","Send this")}</section>`
       : `<section class="sect"><h2>Your police complaint</h2><label for="complaint"><span class="mute" style="font-weight:450">Fill in the blank lines on the police form, not here.${told() === s.text.trim() ? "" : " <b>We hid private numbers and codes. Please check the text.</b>"}</span><textarea id="complaint" rows="13">${esc(complaint())}</textarea></label><button class="btn" data-copyfrom="complaint">${icon("copy")}<span>Copy complaint</span></button></section>`}
     <div class="note">Do not open links that say your phone was found. Never share a code.</div>
+    ${s.helper ? "" : `<section class="sect"><h2>What if nobody had acted?</h2><button class="btn two" data-go="futures">See two futures</button></section>`}
     <section class="sect"><h2>Before you give this phone back</h2><p>Sign out of every account you opened. Then clear this page.</p><button class="btn two" data-clear>Clear this page</button></section>`; },
 };
 /** The person's words, without anything that looks private. */
@@ -313,15 +327,18 @@ function show() {
   let screen = location.hash.slice(1) || "home";
   if (!SCREEN[screen] && !ASK[screen] && screen !== "rescue") screen = "home";
   if (["rescue","bank","family","finish","wrong"].includes(screen) && !(s.helper ? s.kind : ready())) screen = "home";
+  if (screen === "futures" && s.helper) screen = "home";
   if (screen === "understood" && !s.ai) screen = "tell";
   if (screen === "wrong" && !MOVES[s.failing]) screen = "rescue";
   if (screen === "bank" && now() !== "bank") screen = "rescue";
   if (screen !== "tell") stopReading();
+  stopFutures?.(); stopFutures = null;
   if (screen === "rescue" && !now()) { location.replace("#finish"); return; }
   const same = document.body.dataset.screen === screen;
   document.body.dataset.screen = screen; drawTop(screen);
   $("main").innerHTML = screen === "rescue" ? `<div id="step" class="fade" aria-live="polite">${stepHTML()}</div>` : ASK[screen] ? askHTML(screen) : SCREEN[screen]();
   const c = $("#complaint"); if (c) c.style.height = c.scrollHeight + 6 + "px";
+  if (screen === "futures") showFutures();
   drawSide(); save();
   if (!same) scrollTo(0,0);
   if (screen !== "home") $("main h1").focus({preventScroll:true});
@@ -347,11 +364,12 @@ document.addEventListener("click", (e) => {
     if (e.detail) lastTap = e.timeStamp;
   }
   if (d.start) { badLink = false; s = {...fresh(),practice:d.start === "practice",at:Date.now(),prep:s.prep,prepKind:s.prepKind}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
-  else if (d.go) go(d.go);
+  else if (d.go) { if (d.go === "futures") s.from = document.body.dataset.screen; go(d.go); }
   else if ("back" in d) {
     const at = document.body.dataset.screen;
     // On the rescue screen, Back undoes the last answer.
-    if (at === "rescue" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); show(); }
+    if (at === "futures") go(s.from || "home");
+    else if (at === "rescue" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); show(); }
     else if (at === "finish" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); go(now() ? "rescue" : "family"); }
     else if (at === "finish" && !now()) go(s.helper ? "home" : s.qs.at(-1) || start());
     else go(at === "rescue" ? (s.helper ? "home" : s.qs.at(-1) || start()) : ASK[at] ? beforeAsk(at) : BACK[at] === "rescue" && !now() ? "finish" : BACK[at] || "home");

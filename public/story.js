@@ -9,9 +9,10 @@ export const FIELD = {ask1:"kind",ask2:"lock",ask3:"ago"};
 /* tried: failed moves and why. plan: the moves the agents chose. how: how the last plan was made. failing: the move that just failed.
    picked: answers the person chose, which reading the message again must not change.
    byCode: why code read the message instead of AI (a key of WHY), or "".
+   from: the page that opened Two futures, for Back.
    qs: the questions to ask. ai: what was read, or null. note: shown above the first question. */
 export const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},via:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:"",noAI:false,
-  tried:[],plan:[],target:"",how:null,failing:"",story:null,byCode:"",picked:[],prep:[],prepKind:""});
+  tried:[],plan:[],target:"",how:null,failing:"",story:null,byCode:"",picked:[],from:"",prep:[],prepKind:""});
 
 /** A changed message is a new story, so nothing from the old one may stay: no answers, done steps or failed moves. */
 export function newStory(s) {

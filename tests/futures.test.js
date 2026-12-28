@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { PLEDGE, READY_MEANS, averageLine, doorLook, exampleLine, newsLine } from "../public/futures.js";
 import * as built from "../public/sim/futures.js";
 import { PROFILES } from "../src/config.ts";
 import { runFight } from "../src/fight.ts";
@@ -123,5 +124,44 @@ describe("the averages and the example", () => {
     const pair = (seed, nobody, plan) => ({ seed, nobody, plan });
     expect(summarize([pair(3, 50, 40), pair(1, 90, 80), pair(2, 60, 50)]).example.seed).toBe(1);
     expect(summarize([pair(1, 50, 90), pair(2, 50, 55), pair(3, 50, 20)])).toMatchObject({ example: { seed: 2 }, worse: 2 });
+  });
+});
+
+describe("the words on the page", () => {
+  const view = (more) => ({ taken: 0, danger: 0, safe: 0, wonBack: 0, total: 1, ...more });
+  test("it always says that this is a simulation", () => {
+    expect(PLEDGE).toBe("This is a simulation with guessed values. It is not a prediction.");
+    expect(readFileSync(join(root, "public/futures.js"), "utf8")).toContain("<p><b>${PLEDGE}</b></p>");
+  });
+  test("every state has a word or a clear meaning, not only a colour", () => {
+    expect(doorLook(view({ taken: 1 }))).toEqual(["taken", "Taken"]);
+    expect(doorLook(view({ safe: 1 }))).toEqual(["safe", "Safe"]);
+    expect(doorLook(view({ safe: 1, wonBack: 1 }))).toEqual(["back", "Won back"]);
+    expect(doorLook(view({ total: 5, safe: 5, wonBack: 3 }))).toEqual(["back", "3 of 5 won back"]);
+    expect(doorLook(view({ danger: 1 }))).toEqual(["danger", "In danger"]);
+    expect(doorLook(view({ total: 5, taken: 2, safe: 3 }))).toEqual(["taken", "2 of 5 taken"]);
+  });
+  test("a plan that helps a little, not at all, or makes it worse is said as it is", () => {
+    expect(averageLine({ nobody: 83.4, saved: 35 })).toBe("On average, your plan cut the loss by 35 points.");
+    expect(averageLine({ nobody: 5, saved: 1.9 })).toBe("On average, your plan helped only a little: 1.9 points.");
+    expect(averageLine({ nobody: 5, saved: 1.9 }, true)).toContain("Getting ready had already done most of the work.");
+    expect(averageLine({ nobody: 50, saved: 0 })).toBe("On average, your plan did not help here.");
+    expect(averageLine({ nobody: 50, saved: -4 })).toContain("worse by 4 points");
+    expect(exampleLine({ nobody: 50, plan: 57.5 })).toContain("Your plan did worse, by 7.5 points.");
+    expect(exampleLine({ nobody: 0, plan: 0 })).toContain("Both futures ended the same.");
+  });
+  test("the news uses door names only, for every theft shown", () => {
+    for (const open of [true, false]) for (const seed of seeds(30)) for (const doors of [null, DOOR_IDS]) {
+      const story = tellStory(seed, futureSettings(open, false), doors);
+      story.news.forEach((n, i) => expect(newsLine(n, story.minutes[i])).toMatch(/^(No door has fallen yet|(Phone|SIM|Bank|Email): (taken|safe|won back)|Other: (\d of 5 taken|one safe|one won back))\.$/));
+    }
+  });
+  test("the page uses no AI, sends nothing, and never loads how a thief does something onto the page", () => {
+    const page = readFileSync(join(root, "public/futures.js"), "utf8");
+    expect(page).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|\/api\/|\.events|description/);
+  });
+  test("the protections it names are the ones in the safer profile", () => {
+    expect(PROFILES.safer).toEqual({ snatchedUnlocked: false, simPinOn: true, previewsHidden: true, theftProtectionOn: true, codesBy: "app", bankExtraLock: true });
+    for (const word of ["SIM PIN", "hidden message text", "theft protection", "codes from an app", "extra bank lock"]) expect(READY_MEANS).toContain(word);
   });
 });

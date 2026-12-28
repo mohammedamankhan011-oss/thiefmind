@@ -50,9 +50,28 @@ textarea{resize:vertical;line-height:1.42}textarea::placeholder{color:#5d7174;op
 .rows button{min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--main);background:#fff;color:var(--main);font-weight:650;font-size:16px;flex:none}
 .who{display:flex;flex:none}.who button{border-radius:0}.who button:first-child{border-radius:10px 0 0 10px;border-right:0}.who button:last-child{border-radius:0 10px 10px 0}.who button[aria-pressed=true]{background:var(--main);color:#fff}
 .sect{display:grid;gap:8px}
-.links{display:flex;gap:28px;justify-content:center}.links .btn{width:auto;padding-inline:0}
+.links{display:flex;flex-wrap:wrap;gap:0 24px;justify-content:center}.links .btn{width:auto;padding-inline:0}
 [data-screen=ready] main>.who button{min-height:48px;padding:0 22px;border:2px solid var(--main);background:#fff;color:var(--main);font-weight:650}[data-screen=ready] main>.who button:last-child{border-left:0}[data-screen=ready] main>.who button[aria-pressed=true]{background:var(--main);color:#fff}
 .prep li{align-items:flex-start;padding:12px 0}.prep button[aria-pressed=true]{background:var(--main);color:#fff}
+/* two futures */
+[data-screen=futures] main{gap:10px}[data-screen=futures] h1{font-size:26px}
+.fsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.fclock{display:flex;align-items:baseline;justify-content:center;gap:8px;font-weight:600}.fclock b{font-size:46px;line-height:1;font-weight:750;min-width:1.3em;text-align:right;font-variant-numeric:tabular-nums}
+.fpair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fpair section{text-align:center}.fpair h2{font-size:17px}.fh{display:block;width:100%;max-width:300px;margin:4px auto 0}
+.fnews{font-weight:600;min-height:1.5em}
+.fr .fb{fill:#fff;stroke:#8fabad;stroke-width:1.5}.fr text{font-size:16px;font-weight:700;fill:var(--ink);text-anchor:middle}.fr .fw{font-size:14.5px;font-weight:600}
+.fr .fi,.fr .fl{fill:none;stroke:var(--main);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.fr .fl,.fr .ft,.fr .fd{opacity:0}.fr .ft{fill:var(--ink)}
+.fr.danger .fb{stroke:var(--ink);stroke-width:4}
+.fr.taken .fb{stroke:var(--mute);stroke-dasharray:5 4}.fr.taken .fi{opacity:0}.fr.taken .ft{opacity:1}
+.fr.back .fb{fill:#cfe2e3;stroke:var(--main)}.fr.back .fi{opacity:0}.fr.back .fl{opacity:1}.fr.back .fd{opacity:1;fill:#fff;stroke:var(--main);stroke-width:2}
+.fr.safe .fb{fill:var(--main);stroke:var(--main)}.fr.safe text{fill:#fff}.fr.safe .fi{opacity:0}.fr.safe .fl{opacity:1;stroke:#fff}.fr.safe .fd{opacity:1;fill:#fff;stroke:var(--main);stroke-width:2}
+.fctl{display:grid;gap:6px}.fctl input{width:100%;height:44px;margin:0;accent-color:var(--main);cursor:pointer}.fctl .btn:disabled,.fctl input:disabled{opacity:.5}
+#fend{font-weight:600;text-align:center;min-height:4.3em}
+.fres,#favg{display:grid;gap:10px}.fbar{display:grid;grid-template-columns:1fr auto;gap:2px 10px}.fbar i{grid-column:1/-1;height:14px;border-radius:4px}.fbar .a{background:var(--mute)}.fbar .b{background:var(--main)}
+.fready{display:grid;gap:6px}.fready button{display:flex;align-items:center;gap:12px;min-height:52px;padding:0;border:0;background:none;text-align:left;font-weight:700}
+.fsw{flex:none;width:52px;height:30px;border-radius:15px;border:2px solid var(--main);background:#fff;position:relative}.fsw::after{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:9px;background:var(--main)}
+[aria-checked=true] .fsw{background:var(--main)}[aria-checked=true] .fsw::after{left:26px;background:#fff}
+.fhow{display:grid;gap:8px;padding-left:20px;list-style:disc}
 /* information sheet */
 dialog{border:0;padding:0;border-radius:18px 18px 0 0;width:100%;max-width:100%;margin:auto 0 0;color:inherit;max-height:88dvh}
 dialog::backdrop{background:rgba(10,35,38,.5)}
@@ -84,6 +103,8 @@ dialog div.in{padding:22px 18px 18px;display:grid;gap:14px}dialog ol{display:gri
  h1,#step h1{font-size:40px}[data-screen=home] h1{font-size:56px}#step{gap:18px}.end{margin-top:0}
  [data-screen=home] .btn.main{max-width:360px}[data-screen=home] .btn.txt{width:auto;justify-self:start;padding-inline:0}[data-screen=home] .end{justify-items:start}
  .btn{min-height:62px;font-size:21px}.btn.two{min-height:54px;font-size:19px}
+ [data-screen=futures] #app{grid-template-columns:minmax(0,1fr)}[data-screen=futures] aside{display:none}[data-screen=futures] #top,[data-screen=futures] main{grid-column:1;width:100%;max-width:1040px;margin:0 auto;padding-inline:32px}
+ [data-screen=futures] main{justify-content:flex-start;gap:8px;padding-top:0}[data-screen=futures] h1{font-size:34px}.fclock b{font-size:60px}.fpair{gap:40px}.fh{max-width:236px}.fpair h2{font-size:22px}#fend{min-height:1.5em}.fctl{grid-template-columns:1fr 320px;gap:24px;align-items:center}
  dialog{margin:auto;border-radius:18px;max-width:560px}dialog div.in{padding:30px}
 }
 /* Figtree, SIL Open Font License */
