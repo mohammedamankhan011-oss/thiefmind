@@ -2,7 +2,7 @@
    Progress stays in this browser tab, so a reload does not lose it.
    "Skip AI" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
-import { MAX_TEXT, checkAnswer, hideSecrets } from "./check.js";
+import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
 import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -33,9 +33,10 @@ const helpLink = /^#help=([a-z,]+)&phone=(android|iphone)$/.exec(location.hash);
 const KEY = helpLink ? "thiefmind-helper" : "thiefmind-c";
 const ASKS = ["ask1","ask2","ask3"];
 /* tried: failed moves and why. plan: the moves the agents chose. how: how the last plan was made. failing: the move that just failed.
+   picked: answers the person chose, which reading the message again must not change.
    qs: the questions to ask. ai: what the AI read, or null. note: shown above the first question. */
 const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},via:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:"",noAI:false,
-  tried:[],plan:[],target:"",how:null,failing:"",story:null,prep:[],prepKind:""});
+  tried:[],plan:[],target:"",how:null,failing:"",story:null,byCode:false,picked:[],prep:[],prepKind:""});
 let s = fresh();
 try { s = {...s,...JSON.parse(sessionStorage.getItem(KEY) || "{}")}; } catch {}
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
@@ -171,7 +172,7 @@ function drawSide() {
 }
 
 /* ---------- Reading the message with AI. If anything goes wrong, the 3 questions still work. ---------- */
-const WAIT_MS = 8000, PLAN_WAIT_MS = 10_500;
+const WAIT_MS = 8000, PLAN_WAIT_MS = 10_500; // A little longer than the server.
 let reading = null;
 const stopReading = () => { reading?.abort(); reading = null; };
 /** A changed message is a new story, so nothing from the old one may stay: no answers, done steps or failed moves. */
@@ -186,7 +187,7 @@ async function read() {
   const text = hideSecrets(s.text.trim()).slice(0, MAX_TEXT);
   if (!text) return byHand("");
   s.noAI = false;
-  if (s.ai?.text === s.text) return go("understood");
+  if (s.ai?.text === s.text && !s.byCode) return go("understood");
   const mine = reading = new AbortController(), timer = setTimeout(() => mine.abort(), WAIT_MS);
   $("[data-read]").disabled = $("#text").disabled = true; $("[data-read]").textContent = "Reading your message\u2026";
   let got = null;
@@ -197,10 +198,11 @@ async function read() {
   clearTimeout(timer);
   if (reading !== mine) return; // The person skipped or went back.
   reading = null;
-  if (!got) return byHand("We could not read your message. Please answer 3 short questions.");
+  // If the AI is busy, code reads what it can. The page says so, and the person checks it.
+  s.byCode = !got; got ||= readMessage(text);
   const found = {ask1:got.phone,ask2:got.lock,ask3:got.time}, known = ASKS.filter(id => found[id] !== "unknown");
-  if (!known.length && !got.done.length) return byHand("Your message did not say enough. Please answer 3 short questions.");
-  for (const id of known) s[ASK[id].k] = found[id];
+  if (!known.length && !got.done.length) return byHand(s.byCode ? "The AI is busy now. Please answer 3 short questions." : "Your message did not say enough. Please answer 3 short questions.");
+  for (const id of known) if (!s.picked.includes(id)) s[ASK[id].k] = found[id];
   // A step counts as done only after the person taps Yes.
   s.ai = {text:s.text,done:got.done,said:Object.fromEntries(got.done.filter(i => s.done[i] === "yes").map(i => [i,"yes"]))};
   s.qs = ASKS.filter(id => !known.includes(id)); s.note = "";
@@ -279,7 +281,7 @@ const SCREEN = {
     <p class="mute">Menus can look different on some phones. Search Settings for \u201ctheft\u201d if you cannot find one. We cannot check your settings. Your ticks stay in this tab.</p>`; },
   tell:() => `<h1 tabindex="-1">What happened?</h1><label for="text">Tell us what happened<textarea id="text" rows="4" maxlength="600" placeholder="Example: A man on a bike took my phone from my hand at the bus stop.">${esc(s.text)}</textarea></label>
     <p class="mute">We put this in your police complaint. You can leave it empty.</p><div class="note"><b>Your message is sent to Google Gemini</b>, an AI that reads it for you. Never type a password, PIN, code or account number here.</div><div class="end"><button class="btn" data-read aria-live="polite">Next</button><button class="btn txt" data-skip>Skip AI</button></div>`,
-  understood:() => { const known = ASKS.filter(id => !s.qs.includes(id)); return `<h1 tabindex="-1">Here is what I understood</h1>
+  understood:() => { const known = ASKS.filter(id => !s.qs.includes(id)); return `<h1 tabindex="-1">Here is what I understood</h1>${s.byCode ? `<div class="note">The AI is busy, so simple code read your message. Please check it carefully.</div>` : ""}
     ${known.length ? `<p>Is this right? Change anything that is wrong.</p><ul class="rows">${known.map(id => `<li>${icon(ABOUT[id][1])}<span>${answer(id)}<small>${ABOUT[id][0]}</small></span><button data-go="${id}" aria-label="Change: ${ABOUT[id][0]}">Change</button></li>`).join("")}</ul>` : ""}
     ${s.ai.done.length ? `<section class="sect"><h2>Did you already do this?</h2><p class="mute">Tap Yes only if you are sure. If not, the step stays on your list.</p><ul class="rows">${s.ai.done.map(i => `<li>${icon(i)}<span>${SAFE[i]}</span><div class="who" role="group" aria-label="${SAFE[i]}?">${["yes","no"].map(v => `<button data-claim="${i}" data-did="${v}" aria-pressed="${s.ai.said[i] === v}">${v === "yes" ? "Yes" : "No"}</button>`).join("")}</div></li>`).join("")}</ul></section>` : ""}
     <div class="end">${s.qs.length ? `<p class="mute">${s.qs.length > 1 ? `Next, ${s.qs.length} short questions.` : "Next, one short question."}</p>` : ""}<button class="btn" data-go="${s.qs[0] || "rescue"}">Next</button></div>`; },
@@ -364,6 +366,7 @@ document.addEventListener("click", (e) => {
     const id = document.body.dataset.screen;
     // The other phone type has other ways to lock it, so the phone step starts again. Other failures still count.
     if (ASK[id].k === "kind" && s.kind && s.kind !== d.pick) { delete s.done.phone; delete s.via.phone; delete s.ai?.said.phone; Object.assign(s, {tried:s.tried.filter(x => MOVES[x.move].job !== "phone"),plan:[],target:"",how:null,now:"",past:[]}); }
+    if (!s.picked.includes(id)) s.picked.push(id);
     s[ASK[id].k] = d.pick; go(afterAsk(id)); }
   else if ("read" in d) read();
   else if ("skip" in d) byHand("", true);
