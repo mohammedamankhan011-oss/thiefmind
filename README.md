@@ -62,6 +62,11 @@ If the first Gemini model is busy or gives no answer in 2 seconds, the site also
 good answer. A silent or busy first model is also asked again. If the AI still fails after a step didn't work, code reads simple English
 words in the person's note, such as "switched off".
 
+### Before a theft
+
+"Get ready" on the home page lists six things to do while the person still has the phone, for Android or iPhone. It uses no
+AI and cannot check the phone's settings. The ticks stay in the browser tab.
+
 ### Privacy limits
 
 - The message is sent to Google Gemini when the person taps Next. "Skip AI" sends nothing to it. Google's own terms
@@ -174,6 +179,8 @@ On Windows, if every test file fails to start, open the folder with a capital dr
   [Vitest](https://vitest.dev) (MIT) and [@types/node](https://www.npmjs.com/package/@types/node) (MIT)
 - **Safety information:** the Apple and Android help pages listed in [docs/PLAN.md](docs/PLAN.md), and
   [Google, find a lost Android device](https://support.google.com/android/answer/6160491) and
-  [Apple, find a lost iPhone](https://support.apple.com/101593)
+  [Apple, find a lost iPhone](https://support.apple.com/101593). For "Get ready":
+  [Google, theft protection](https://support.google.com/android/answer/15146908) and
+  [Apple, Stolen Device Protection](https://support.apple.com/guide/personal-safety/ips93055ab1a/web)
 
 The website itself uses no outside libraries.

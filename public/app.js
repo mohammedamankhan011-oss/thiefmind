@@ -35,7 +35,7 @@ const ASKS = ["ask1","ask2","ask3"];
 /* tried: failed moves and why. plan: the moves the agents chose. how: how the last plan was made. failing: the move that just failed.
    qs: the questions to ask. ai: what the AI read, or null. note: shown above the first question. */
 const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},via:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:"",noAI:false,
-  tried:[],plan:[],target:"",how:null,failing:"",story:null});
+  tried:[],plan:[],target:"",how:null,failing:"",story:null,prep:[],prepKind:""});
 let s = fresh();
 try { s = {...s,...JSON.parse(sessionStorage.getItem(KEY) || "{}")}; } catch {}
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
@@ -149,7 +149,15 @@ const houseSVG = () => {
 /** The door the thief is most likely to try next: the Thief agent's guess, or code's. */
 const target = () => s.helper ? now() : s.target && s.done[s.target] !== "yes" ? s.target : codeTarget({...state(),jobs:ORDER});
 const THREAT = {phone:"The thief may try to open the phone next.",sim:() => `The thief may try ${my()} SIM next.`,bank:() => `The thief may try ${my()} bank next.`,email:() => `The thief may try ${my()} email next.`,apps:() => `The thief may try ${my()} other apps next.`};
+function drawPrep() {
+  const next = ORDER.find(i => !prepDone(i));
+  for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${prepDone(i) ? "safe" : ""}`);
+  $("#person").style.transform = "translate(8px,204px)"; $("#person").style.opacity = 1; $("#mark").setAttribute("d", "");
+  $("#line").textContent = next ? "Close every door before a thief comes." : "Every door is closed.";
+  $(".steps").innerHTML = ORDER.map(i => `<li class="${prepDone(i) ? "safe" : ""}">${LABEL[i]}<small>${prepDone(i) ? "Ready" : "Not yet"}</small></li>`).join("");
+}
 function drawSide() {
+  if (document.body.dataset.screen === "ready") return drawPrep();
   const home = document.body.dataset.screen === "home" || !(ready() || s.helper), t = home ? "" : target(), left = ORDER.filter(i => !closed(i));
   for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${!home && closed(i) ? "safe" : ""} ${t === i ? "next" : ""} ${s.family.includes(i) ? "help" : ""}`);
   const p = home ? [8,204] : !t ? [310,204] : t === "apps" ? [160,148] : [ROOM[t][1] < 0 ? 149 : 171, FLOOR[ROOM[t][0]]];
@@ -168,7 +176,7 @@ let reading = null;
 const stopReading = () => { reading?.abort(); reading = null; };
 /** A changed message is a new story, so nothing from the old one may stay: no answers, done steps or failed moves. */
 function newStory() {
-  if (s.story !== null && s.story !== s.text) s = {...fresh(),practice:s.practice,at:s.at,text:s.text};
+  if (s.story !== null && s.story !== s.text) s = {...fresh(),practice:s.practice,at:s.at,text:s.text,prep:s.prep,prepKind:s.prepKind};
   s.story = s.text;
 }
 function byHand(note, noAI = false) { stopReading(); newStory(); s.noAI = noAI; s.ai = null; s.qs = [...ASKS]; s.note = note; go("ask1"); }
@@ -234,7 +242,27 @@ const ASK = {
   ask2:{k:"lock",q:"Was it open or locked?",a:[["open","Open","The screen was on and in use","unlock"],["locked","Locked","The screen was off or locked","lock"],["unknown","I\u2019m not sure","","help"]]},
   ask3:{k:"ago",q:"How long ago?",a:[["now","Just now","","clock"],["hour","Less than an hour ago","","clock"],["today","Earlier today","","clock"],["before","Yesterday or before","","clock"]]},
 };
-const BACK = {tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue",wrong:"rescue"};
+/** "Get ready": what to do before a theft. Settings are from the official Google and Apple help pages linked on the page. Each part closes one door. */
+const PREP = {
+  android:[
+    ["lock","phone","Turn on the theft locks","Open Settings, then Google, All services, Theft protection. Turn on Theft Detection Lock, Offline Device Lock and Remote Lock. Verify your number for Remote Lock."],
+  ],
+  iphone:[
+    ["protect","phone","Turn on Stolen Device Protection","First turn on Find My. Then open Settings, Face ID & Passcode, Stolen Device Protection. It needs iOS 17.3 or newer."],
+  ],
+  both:[
+    ["imei","phone","Write down your IMEI","Dial *#06# to see it. The police form asks for this number. Keep it on paper, not only on the phone."],
+    ["pin","sim","Ask about a SIM PIN","It stops a thief using your SIM in another phone. Ask your phone company how to set it. Do not guess, because wrong tries can block the SIM."],
+    ["numbers","bank","Save two phone numbers","Find the block-card number and the block-SIM number on the official websites. Keep them on paper or with family."],
+    ["backup","email","Add a backup email","Then you can get back in without a text code, which would go to the stolen phone."],
+    ["apps","apps","Hide codes and lock payment apps","Hide message text on the lock screen. Turn on the app lock in every payment app."],
+  ],
+};
+const HELP = {android:["Google\u2019s help page","https://support.google.com/android/answer/15146908"],iphone:["Apple\u2019s help page","https://support.apple.com/guide/personal-safety/ips93055ab1a/web"]};
+const prepKind = () => s.prepKind || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : "android");
+const prepList = () => [...PREP[prepKind()],...PREP.both];
+const prepDone = (job) => prepList().filter(p => p[1] === job).every(p => s.prep.includes(p[0]));
+const BACK = {ready:"home",tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue",wrong:"rescue"};
 const start = () => s.ai ? "understood" : "tell";
 const afterAsk = (id) => s.qs.includes(id) ? s.qs[s.qs.indexOf(id) + 1] || "rescue" : start();
 const beforeAsk = (id) => s.qs[s.qs.indexOf(id) - 1] || start();
@@ -242,7 +270,13 @@ const answer = (id) => ASK[id].a.find(([v]) => v === s[ASK[id].k])?.[1] || "";
 const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask3:["How long ago","clock"]};
 const SCREEN = {
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><button class="btn txt" data-start="practice">Practice</button></div>`,
+    : `<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><div class="links"><button class="btn txt" data-go="ready">Get ready</button><button class="btn txt" data-start="practice">Practice</button></div></div>`,
+  ready:() => { const k = prepKind(), all = prepList(), n = all.filter(p => s.prep.includes(p[0])).length; return `<h1 tabindex="-1">Get ready before a theft</h1><p>Do these now, while you still have your phone. Together they close every door.</p>
+    <div class="who" role="group" aria-label="Your phone">${[["android","Android"],["iphone","iPhone"]].map(([v,t]) => `<button data-prepkind="${v}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>
+    <p class="mute" role="status">${n === all.length ? "All done. Every door is closed." : `${n} of ${all.length} done`}</p>
+    <ul class="rows prep">${all.map(([id,job,t,b]) => `<li>${icon(s.prep.includes(id) ? "check" : job)}<span>${t}<small>${b}</small></span><button data-prep="${id}" aria-pressed="${s.prep.includes(id)}" aria-label="Done: ${t}">Done</button></li>`).join("")}</ul>
+    <a class="btn two" href="${HELP[k][1]}" target="_blank" rel="noopener noreferrer">Open ${HELP[k][0]}${icon("out")}</a>
+    <p class="mute">Menus can look different on some phones. Search Settings for \u201ctheft\u201d if you cannot find one. We cannot check your settings. Your ticks stay in this tab.</p>`; },
   tell:() => `<h1 tabindex="-1">What happened?</h1><label for="text">Tell us what happened<textarea id="text" rows="4" maxlength="600" placeholder="Example: A man on a bike took my phone from my hand at the bus stop.">${esc(s.text)}</textarea></label>
     <p class="mute">We put this in your police complaint. You can leave it empty.</p><div class="note"><b>Your message is sent to Google Gemini</b>, an AI that reads it for you. Never type a password, PIN, code or account number here.</div><div class="end"><button class="btn" data-read aria-live="polite">Next</button><button class="btn txt" data-skip>Skip AI</button></div>`,
   understood:() => { const known = ASKS.filter(id => !s.qs.includes(id)); return `<h1 tabindex="-1">Here is what I understood</h1>
@@ -317,7 +351,7 @@ async function copy(text, button) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.start) { s = {...fresh(),practice:d.start === "practice",at:Date.now()}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
+  if (d.start) { s = {...fresh(),practice:d.start === "practice",at:Date.now(),prep:s.prep,prepKind:s.prepKind}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
   else if (d.go) go(d.go);
   else if ("back" in d) {
     const at = document.body.dataset.screen;
@@ -342,6 +376,8 @@ document.addEventListener("click", (e) => {
   else if (d.retry) { remember(); delete s.done[d.retry]; s.tried = s.tried.filter(x => MOVES[x.move].job !== d.retry); s.how = null; s.family = s.family.filter(x => x !== d.retry); s.now = d.retry; go("rescue"); }
   else if (d.famdone) { s.done[d.famdone] = "yes"; show(); }
   else if (d.who) { s.family = s.family.filter(x => x !== d.i); if (d.who === "family") s.family.push(d.i); s.now = ""; show(); $(`[data-i=${d.i}][data-who=${d.who}]`).focus(); }
+  else if (d.prep) { s.prep = s.prep.includes(d.prep) ? s.prep.filter(x => x !== d.prep) : [...s.prep,d.prep]; show(); $(`[data-prep=${d.prep}]`).focus({preventScroll:true}); }
+  else if (d.prepkind) { s.prepKind = d.prepkind; show(); $(`[data-prepkind=${d.prepkind}]`).focus({preventScroll:true}); }
   else if (d.sheet) sheet(d.sheet, b.textContent.trim());
   else if ("share" in d) share(b);
   else if (d.copy) copy(d.copy, b);
