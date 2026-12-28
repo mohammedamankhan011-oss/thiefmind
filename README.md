@@ -100,6 +100,43 @@ Average loss with the usual order of steps (0 means nothing was lost, 100 means 
 
 After a change in `src`, run `npm run sim` to rebuild the browser files in `public/sim`. A test fails if they are old.
 
+### Find my phone (Beta: not yet tested on a real phone)
+
+If an Android phone is stolen, one or two people the owner trusts can see its last place on a map.
+
+1. The free app [OwnTracks](https://owntracks.org) on the phone sends its place to ThiefMind: after a move of about 100
+   metres, at most once a minute, and a repeat about every 15 minutes. A website alone cannot do this in the background.
+2. Each trusted person has a private link. It shows nothing without a PIN.
+3. After a theft, the owner tells them the PIN. Link + PIN show the last place, its time, how exact it is and the battery.
+4. When the phone is back, the owner changes the PIN with an owner key that was shown once.
+
+**Give the place to the police. Never go after the thief.** We cannot promise that a phone will be found.
+
+**How it is protected**
+
+- Our server locks each place with a separate public key for each person, then saves only the locked place.
+- The private key is saved only in locked form. It opens with the PIN and the secret in that person's link together.
+- The PIN, the link secret and the owner key never leave the browser. The server gets only values made from them.
+- After 5 wrong PINs a link is locked for 15 minutes. A wrong PIN and a link that does not exist get the same answer.
+- The phone's password can only send places. It can never read one.
+- A new PIN makes a new key, stops the old PIN at once and removes that person's old places. The link stays the same.
+- The newest 20 places stay. Everything is deleted after 30 days without an update, or at once with "Delete everything".
+
+**Limits**
+
+- If the phone is off or offline, or the app is stopped or removed, only the last place is shown. A thief can do this.
+- A thief who opens OwnTracks can copy its password and send wrong places. A thief who finds a link in the phone's
+  messages can keep it locked with wrong PINs. The owner can then remove the person and add them again with a new link.
+- Our server sees each place for a moment, before it locks it. The database (Upstash) sees only locked places, but it can
+  see when a phone sent one. Vercel, our web host, sees the phone's internet address.
+- Map pictures come from OpenStreetMap, only after a correct PIN. It sees which area is viewed and the name of our site.
+  "Open in Google Maps" shows the place to Google.
+- The free database plan has a monthly limit. If it is reached, this feature stops, but the rescue still works.
+- Use it only on your own phone. The people you choose can see where you are when they have the PIN.
+
+It needs an Upstash Redis database and two settings on the server: `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without
+them, only this feature is off.
+
 ### Privacy limits
 
 - The message is sent to Google Gemini when the person taps Next. "Skip AI" sends nothing to it. Google's own terms
@@ -207,6 +244,11 @@ On Windows, if every test file fails to start, open the folder with a capital dr
 - **AI coding tools:** Claude and Claude Code by Anthropic helped build this project, including its code, tests and text
 - **Font:** [Figtree](https://github.com/erikdkennedy/figtree), copyright The Figtree Project Authors,
   [SIL Open Font License 1.1](https://openfontlicense.org)
+- **Phone app for Find my phone:** [OwnTracks for Android](https://github.com/owntracks/android),
+  [Eclipse Public License 1.0](https://github.com/owntracks/android/blob/master/LICENSE.md). It is a separate app and not part of our code
+- **Map:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), data under the
+  [Open Database License](https://opendatacommons.org/licenses/odbl/), pictures from tile.openstreetmap.org under its
+  [tile policy](https://operations.osmfoundation.org/policies/tiles/)
 - **Runs on:** [Node.js](https://nodejs.org)
 - **Development tools:** [TypeScript](https://www.typescriptlang.org) (Apache 2.0), [tsx](https://tsx.is) (MIT),
   [Vitest](https://vitest.dev) (MIT) and [@types/node](https://www.npmjs.com/package/@types/node) (MIT)

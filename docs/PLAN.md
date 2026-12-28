@@ -63,7 +63,7 @@ Full results: [data/results.txt](../data/results.txt). Replies: [data/ai](../dat
 
 ## Part 3: the website (done)
 
-Plain HTML, CSS and JavaScript. No outside libraries, no login, no database, no tracking.
+Plain HTML, CSS and JavaScript. No outside libraries, no login, no analytics. Only "Find my phone" uses a database.
 
 | File | Job |
 | --- | --- |
@@ -76,6 +76,11 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no database, no 
 | `public/sim/` | The simulation from `src`, built for the browser with `npm run sim`. Do not edit by hand |
 | `web/understand.js` | Asks Gemini to read the first message. Retries, backup model and request limits |
 | `web/guardian.js` | The two agents and the safety check |
+| `public/find.html`, `public/find.js` | "Find my phone": setup, owner page and the page of a trusted person |
+| `public/map.js` | A small map that loads only the pictures in view |
+| `public/vault.js` | All keys and locks of "Find my phone", for the browser and the server |
+| `web/find.js` | Receives places from OwnTracks, checks PINs, and does the owner's changes |
+| `web/store.js` | The database (Upstash Redis) over HTTPS |
 | `web/server.js` | Runs the site on one computer. On Vercel, the files in `api/` do this |
 
 **The rescue.** The person says what happened. The page asks only what it still needs, then shows one step at a time for
@@ -87,6 +92,20 @@ before a theft.
 seed and settings. The nine things in the simulation become five doors: "Other" holds the payment app, photos, chats,
 social media and saved passwords. The README explains how the example is chosen. The page cannot say what would happen in
 a real theft. It is hidden for family helpers.
+
+**Find my phone (Beta).** The README explains it for users. Why it is built this way:
+
+- It is a separate page, so an error in it cannot break the rescue. It saves nothing in the browser.
+- Each person has their own key pair. With one shared key, a new PIN for one person would need the other person's PIN.
+- The browser makes a proof from PIN + link secret, and the server keeps only a scrypt value of that proof. A stolen
+  database is not enough to guess a PIN, because the link secret is not in it.
+- A try is counted before it is checked, in one database step. Many tries at once give no more than 5 checks. A correct
+  PIN gives back only its own try, so a thief with the same link gets no new tries.
+- After a correct PIN the page gets a pass for 2 hours. So looking every 15 seconds costs only 2 database commands.
+- OwnTracks repeats a message for weeks until it gets a 2xx. So data that can never be saved also gets 200, and only
+  "try again later" gets 429 or 503.
+- An OwnTracks ping repeats the last place. `created_at` says when the phone was online, `tst` when the place was measured.
+- OwnTracks 2.6 blocks setup links until "Allow external configuration" is on, so the page asks for that first.
 
 **The two agents.** They run only after a step fails.
 
@@ -109,7 +128,7 @@ The AI only picks from fixed lists. Text written by the AI never reaches the pag
 **Tests**
 
 - `npm test` uses only fake AI replies. It covers the simulation, the learning loop, the secret hiding, the message
-  reader, the safety rules, the agents' loop, the retries, the page's memory, Two futures and the local server.
+  reader, the safety rules, the agents' loop, the retries, the page's memory, Two futures, Find my phone (with a fake database) and the local server.
 - `npm run reliability` asks the real Gemini models. The results are in the README. The situations are made up.
 - The screens themselves were checked by hand and with temporary browser scripts. There is no permanent browser test.
 
@@ -136,13 +155,14 @@ These are about the simulation.
 
 - Thief moves stay general, such as "uses the open email to reset an account".
 - Never add real instructions for bypassing locks or breaking into accounts.
-- Never ask for passwords, PINs or codes. The website sends the first message to Gemini, after hiding what looks secret.
+- Never ask for passwords, PINs or codes of the person's accounts. The PIN of "Find my phone" is made only for it.
+  The website sends the first message to Gemini, after hiding what looks secret.
 - Never show how a thief does something. Only say which door is in danger.
 
 ## Later
 
 Future work, **not built**:
 
-- [ ] An Android app that can share the phone's location with trusted family
+- [ ] Our own Android app for "Find my phone", so people do not need OwnTracks
 
-Add a database only if something needs saving.
+The database is used only for "Find my phone".
