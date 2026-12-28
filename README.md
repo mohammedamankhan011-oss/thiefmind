@@ -4,7 +4,8 @@
 
 ThiefMind has two parts:
 
-- **A website** that helps someone, step by step, after their phone is stolen.
+- **A website** for a stolen phone. Before a theft it helps people get ready. After one it guides them step by step, and
+  the plan changes when a step fails.
 - **A simulation** of a fight between a phone thief and a guardian. It uses no real accounts or data.
   Almost every number is an assumed value, so results are not predictions.
 
