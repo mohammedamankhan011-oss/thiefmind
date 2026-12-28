@@ -29,14 +29,24 @@ const SAFE = {phone:"Phone locked",sim:"SIM blocked",bank:"Bank told",email:"Ema
 /** A lock that waits for the phone to come online is not a locked phone, so we never call it that. */
 const safe = (i) => s.via[i] === "lock_wait" ? "Lock sent, waiting for the phone" : SAFE[i];
 const closed = (i) => s.done[i] === "yes" && s.via[i] !== "lock_wait";
-const helpLink = /^#help=([a-z,]+)&phone=(android|iphone)$/.exec(location.hash);
-const KEY = helpLink ? "thiefmind-helper" : "thiefmind-c";
+const asked = /^#help=([a-z,]+)&phone=(android|iphone)$/.exec(location.hash), askedJobs = ORDER.filter(i => asked?.[1].split(",").includes(i));
+const helpLink = askedJobs.length ? {jobs:askedJobs,kind:asked[2]} : null;
+let badLink = !helpLink && /^#help=/.test(location.hash);
+/** The family page has its own memory, so it never mixes with a rescue in the same tab. PAGE keeps it open after a reload. */
+const MINE = "thiefmind-c", HELPER = "thiefmind-helper", PAGE = "thiefmind-page";
+let onHelp = !!helpLink;
+try {
+  if (helpLink) sessionStorage.setItem(PAGE, "helper");
+  else if (location.hash && !badLink) onHelp = sessionStorage.getItem(PAGE) === "helper";
+  else sessionStorage.removeItem(PAGE);
+} catch {}
+const KEY = onHelp ? HELPER : MINE;
 let s = fresh();
 try { s = {...s,...JSON.parse(sessionStorage.getItem(KEY) || "{}")}; } catch {}
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
 if (helpLink) {
-  const jobs = ORDER.filter(i => helpLink[1].split(",").includes(i));
-  if (!s.helper || s.helper.join() !== jobs.join()) s = {...fresh(),helper:jobs,kind:helpLink[2]};
+  const { jobs, kind } = helpLink;
+  if (!s.helper || s.helper.join() !== jobs.join()) s = {...fresh(),helper:jobs,kind};
   save();
 }
 const mine = () => s.helper || ORDER.filter(i => !s.family.includes(i));
@@ -210,13 +220,14 @@ async function replan(problem, note = "") {
   const job = MOVES[s.failing].job;
   s.tried.push({move:s.failing,problem}); s.now = ""; s.failing = "";
   const st = state();
-  let got = null, failed = s.helper ? "helper" : s.noAI ? "skipped" : "none";
+  let got = null, left = false, failed = s.helper ? "helper" : s.noAI ? "skipped" : "none";
   if (useAI() && openJobs(st).length) {
     const mine = planning = new AbortController(), timer = setTimeout(() => mine.abort(), PLAN_WAIT_MS);
     $("main").innerHTML = `<h1 tabindex="-1">Changing your plan\u2026</h1><p>Two AI agents are checking what the thief may do and what you can do now.</p><div class="end"><button class="btn two" data-nowait>Don\u2019t wait</button></div>`;
     $("main h1").focus({preventScroll:true}); $("#top").innerHTML = "<span></span><span></span><span></span>";
     ({ got, failed } = await askServer("/api/guardian", {state:st,note:hideSecrets(note.trim()).slice(0, 200)}, mine.signal, (v) => checkGuardian(v, st)));
-    if (mine.signal.reason === "nowait") failed = "nowait";
+    left = mine.signal.reason === "left";
+    if (left || mine.signal.reason === "nowait") failed = "nowait";
     clearTimeout(timer); planning = null;
   }
   got ||= {target:codeTarget(st),problem,plan:codePlan(st),thiefBy:"code",planBy:"code",fixes:0};
@@ -226,7 +237,7 @@ async function replan(problem, note = "") {
   if (got.planBy === "code") got.plan = codePlan(state());
   s.plan = got.plan; s.target = got.target; s.how = got;
   if (!openJobs(state()).includes(job)) s.done[job] = "no";
-  go(nextJob() ? "rescue" : "finish");
+  if (left) show(); else go(nextJob() ? "rescue" : "finish");
 }
 
 /* ---------- Screens ---------- */
@@ -246,7 +257,7 @@ const answer = (id) => ASK[id].a.find(([v]) => v === s[FIELD[id]])?.[1] || "";
 const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask3:["How long ago","clock"]};
 const SCREEN = {
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><div class="links"><button class="btn txt" data-go="ready">Get ready</button><button class="btn txt" data-start="practice">Practice</button></div></div>`,
+    : `${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><div class="links"><button class="btn txt" data-go="ready">Get ready</button><button class="btn txt" data-start="practice">Practice</button></div></div>`,
   ready:() => { const k = prepKind(), all = prepList(), n = all.filter(p => s.prep.includes(p[0])).length; return `<h1 tabindex="-1">Get ready before a theft</h1><p>Do these now, while you still have your phone. Together they close every door.</p>
     <div class="who" role="group" aria-label="Your phone">${[["android","Android"],["iphone","iPhone"]].map(([v,t]) => `<button data-prepkind="${v}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>
     <p class="mute" role="status">${n === all.length ? "All done. Every door is closed." : `${n} of ${all.length} done`}</p>
@@ -297,6 +308,8 @@ function drawTop(screen) {
   $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : "<span></span>"}`;
 }
 function show() {
+  // The person left the waiting page. Stop waiting, so a late plan cannot change what they do next. replan then calls show again.
+  if (planning) return planning.abort("left");
   let screen = location.hash.slice(1) || "home";
   if (!SCREEN[screen] && !ASK[screen] && screen !== "rescue") screen = "home";
   if (["rescue","bank","family","finish","wrong"].includes(screen) && !(s.helper ? s.kind : ready())) screen = "home";
@@ -324,16 +337,23 @@ async function copy(text, button) {
   const l = button.querySelector("span"), old = button.dataset.was || (button.dataset.was = l.textContent);
   l.textContent = ok ? "Copied" : "Select the text to copy it"; setTimeout(() => { l.textContent = old; }, 2500);
 }
+let lastTap = -1000;
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.start) { s = {...fresh(),practice:d.start === "practice",at:Date.now(),prep:s.prep,prepKind:s.prepKind}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
+  // The second tap of a double tap must not press a button on the next screen. Keyboard clicks have detail 0.
+  if (["start","go","back","pick","read","skip","wrong","other","done","fail","retry","famdone"].some(k => k in d)) {
+    if (e.detail && e.timeStamp - lastTap < 500) return;
+    if (e.detail) lastTap = e.timeStamp;
+  }
+  if (d.start) { badLink = false; s = {...fresh(),practice:d.start === "practice",at:Date.now(),prep:s.prep,prepKind:s.prepKind}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
   else if (d.go) go(d.go);
   else if ("back" in d) {
     const at = document.body.dataset.screen;
     // On the rescue screen, Back undoes the last answer.
     if (at === "rescue" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); show(); }
     else if (at === "finish" && s.past.length) { Object.assign(s, JSON.parse(s.past.pop())); go(now() ? "rescue" : "family"); }
+    else if (at === "finish" && !now()) go(s.helper ? "home" : s.qs.at(-1) || start());
     else go(at === "rescue" ? (s.helper ? "home" : s.qs.at(-1) || start()) : ASK[at] ? beforeAsk(at) : BACK[at] === "rescue" && !now() ? "finish" : BACK[at] || "home");
   }
   else if (d.pick) {
@@ -356,7 +376,7 @@ document.addEventListener("click", (e) => {
   else if (d.copy) copy(d.copy, b);
   else if (d.copyfrom) copy($("#" + d.copyfrom).value, b);
   else if ("close" in d) $("#sheet").close();
-  else if ("clear" in d) { s = fresh(); try { sessionStorage.removeItem(KEY); } catch {} go("home"); }
+  else if ("clear" in d) { s = fresh(); try { for (const k of [MINE, HELPER, PAGE]) sessionStorage.removeItem(k); } catch {} location.replace(location.pathname); }
 });
 function share(b) {
   const jobs = ORDER.filter(i => s.family.includes(i) && !s.done[i]), l = b.querySelector("span");
@@ -367,6 +387,6 @@ function share(b) {
 }
 document.addEventListener("input", (e) => { if (e.target.id === "text") { s.text = e.target.value; save(); } });
 $(".pic").innerHTML = houseSVG();
-if (helpLink) history.replaceState(null,"","#home");
+if (helpLink || badLink) history.replaceState(null,"","#home");
 addEventListener("hashchange", () => /^#help=/.test(location.hash) ? location.reload() : show());
 show();
