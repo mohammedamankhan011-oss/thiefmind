@@ -3,7 +3,7 @@
    "Skip AI" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
 import { MAX_TEXT, checkAnswer, hideSecrets } from "./check.js";
-import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs } from "./moves.js";
+import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ICON = {
@@ -203,7 +203,9 @@ async function replan(problem, note = "") {
     clearTimeout(timer); planning = null;
   }
   got ||= {target:codeTarget(st),problem,plan:codePlan(st),thiefBy:"code",planBy:"code",fixes:0};
+  if (got.planBy === "code" && got.problem === "other" && note) got.problem = readProblem(job, note);
   s.tried.at(-1).problem = got.problem;
+  if (got.planBy === "code") got.plan = codePlan(state());
   s.plan = got.plan; s.target = got.target; s.how = got;
   if (!openJobs(state()).includes(job)) s.done[job] = "no";
   go(nextJob() ? "rescue" : "finish");

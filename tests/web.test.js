@@ -57,6 +57,15 @@ describe("AI replies (fake)", () => {
   test("a lost connection gives no answer", async () => {
     expect(await understand("x", async () => { throw new Error("offline"); })).toBeNull();
   });
+  test("a busy moment gets one more try, but a used-up limit does not", async () => {
+    let calls = 0;
+    const busyOnce = (status) => async () => (calls++ ? reply(CLEAR) : { status, body: "" });
+    expect(await understand("x", busyOnce(503))).toEqual(CLEAR);
+    expect(calls).toBe(2);
+    calls = 0;
+    expect(await understand("x", busyOnce(429))).toBeNull();
+    expect(calls).toBe(1);
+  });
   test("a slow reply is stopped", async () => {
     let signal;
     expect(await understand("x", (_p, _s, sig) => ((signal = sig), new Promise(() => {})), 30)).toBeNull();
@@ -80,6 +89,12 @@ describe("hiding secrets", () => {
     ["he saw hunter2 on my screen", "hunter2"],
     ["the OTP was 48 21 on screen", "48"],
     ["write to me@example.com", "example.com"],
+    ["the password to my phone is tiger", "tiger"],
+    ["the code to my phone is one two three four", "three"],
+    ["the PIN to my phone is one two three four", "three"],
+    ["the password to my stolen phone was tiger", "tiger"],
+    ["they sent a code to my phone and it was one two three four", "three"],
+    ["they sent a code to my phone tiger", "tiger"],
   ])("%s", (text, secret) => {
     const hidden = hideSecrets(text);
     expect(hidden).not.toContain(secret);
@@ -93,6 +108,8 @@ describe("hiding secrets", () => {
     "My iPhone15 was taken 30minutes ago.",
     "I already changed my email password and called the bank.",
     "The password was changed. The PIN is not known.",
+    "Google wants to send a code to my stolen phone so I cannot log in",
+    "send a code to my stolen phone so I cannot log in",
   ])("normal words stay: %s", (text) => expect(hideSecrets(text)).toBe(text));
 });
 

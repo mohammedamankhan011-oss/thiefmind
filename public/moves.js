@@ -100,6 +100,20 @@ export function brokenRules(plan, state) {
   return broken;
 }
 
+const SAYS = {
+  phone: { offline: /(?:switched|turned|powered)[ -]?off|offline|no (?:internet|signal|network|battery)|battery (?:is |has )?(?:dead|died|empty)/, no_signin: /(?:can.?t|cannot|can not|could ?n.?t|unable to) (?:sign|log) ?in|forgot|\bcode\b/, not_setup: /not (?:set ?up|turned on|available|supported)|refused|says? no\b/ },
+  sim: { no_answer: /no ?(?:one|body) |on hold|not answer|n.t answer/, needs_proof: /\bid\b|proof|identity|document/ },
+  email: { code_lost: /\b(?:code|otp)\b/, locked_out: /locked out|password (?:is |was )?(?:wrong|changed|n.?ot work|doesn.?t work)/ },
+  apps: { code_lost: /\b(?:code|otp)\b/ },
+};
+SAYS.bank = SAYS.sim;
+/** A simple reading of the owner's words, used only when the AI could not read them. English only. */
+export function readProblem(job, note) {
+  const text = note.toLowerCase();
+  if (/\b(?:is|was)(?: not|n.t) (?:switched|turned|powered) ?off/.test(text)) return "other";
+  return Object.keys(SAYS[job]).find((p) => SAYS[job][p].test(text)) ?? "other";
+}
+
 /** The plan made by code alone. It always follows the rules, so it is the safety net when the AI fails. */
 export function codePlan(state) {
   const jobs = openJobs(state), first = meanwhile(state) ?? jobs[0];

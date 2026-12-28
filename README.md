@@ -58,6 +58,9 @@ failed move, try to lock the phone before blocking the SIM, and block the SIM fi
 The AI can only choose from the list and set the order. Words, links or phone numbers written by the AI are never shown.
 Without AI, the website asks three questions and code makes every plan.
 
+If Google is busy, the site tries once more. If the AI still fails after a step didn't work, code reads simple English
+words in the person's note, such as "switched off".
+
 ### Privacy limits
 
 - The message is sent to Google Gemini when the person taps Next. "Skip AI" sends nothing to it. Google's own terms
@@ -67,6 +70,7 @@ Without AI, the website asks three questions and code makes every plan.
   complaint. This looks for patterns, mostly in English, so it can miss some. Never type secrets.
 - Our server code does not save or log messages. The message and progress stay in the browser tab until it is
   closed or cleared.
+- The server logs only Gemini's error status, never the message or the key.
 - The request limit is basic: it is kept in memory and uses the visitor's internet address.
 - The website cannot check whether a step really worked. It shows what the person marked as done.
 

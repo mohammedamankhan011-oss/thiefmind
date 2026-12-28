@@ -76,7 +76,20 @@ const SAYS_NOW = /(?<!\p{L})(?:now|just|minutes?|mins?|seconds?|secs?|moments?)(
 const TEN_OR_MORE = /(?<!\d)[1-5]\d\s*(?:minutes?|mins?)\s+ago(?!\p{L})/iu;
 const withoutGuess = (answer, text) => (answer?.time !== "now" ? answer : TEN_OR_MORE.test(text) ? { ...answer, time: "hour" } : SAYS_NOW.test(text) ? answer : { ...answer, time: "unknown" });
 
-/** Asks once and returns the parsed JSON, or null if anything goes wrong or the signal stops it. Shared by all agents. */
+/** Google is sometimes busy for a moment, so a server error or lost connection gets one quick second try. */
+const RETRY_AFTER_MS = 400;
+async function sendTwice(send, prompt, schema, signal) {
+  for (let last = false; ; last = true) {
+    let reply = null;
+    try { reply = await send(prompt, schema, signal); } catch (error) { if (last || signal.aborted) throw error; }
+    if (reply?.status !== 200) console.warn(`Gemini: ${reply ? `status ${reply.status}` : "no connection"}`); // Never the message or the key.
+    if (reply && (last || reply.status < 500)) return reply;
+    await new Promise((done) => setTimeout(done, RETRY_AFTER_MS));
+    if (signal.aborted) throw new Error("too slow");
+  }
+}
+
+/** Asks an AI and returns the parsed JSON, or null if anything goes wrong or the signal stops it. Shared by all agents. */
 export async function askJson(send, prompt, schema, signal) {
   let give;
   const stopped = new Promise((_, reject) => {
@@ -85,7 +98,7 @@ export async function askJson(send, prompt, schema, signal) {
   });
   try {
     if (signal.aborted) return null;
-    const { status, body } = await Promise.race([send(prompt, schema, signal), stopped]);
+    const { status, body } = await Promise.race([sendTwice(send, prompt, schema, signal), stopped]);
     if (status !== 200) return null;
     const written = (JSON.parse(body).steps ?? [])
       .filter((s) => s.type === "model_output")

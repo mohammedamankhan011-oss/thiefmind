@@ -12,8 +12,14 @@ const NEWS = String.raw`(?:(?:already|just|now|been|not|all)\s+)*(?:changed|rese
 const PLAIN = "a after all already and are as at because before but by came can changed for from had has have he i if in into is it just locked lock number of off on or our protected protection reset she so still text that the their then they thing to too turned updated using via was we were when which while who will with yesterday you";
 const plainWords = new Set(PLAIN.split(" "));
 
+/**
+ * "send a code to my phone so I cannot log in" is not a secret. It must say the code is sent, a joining word must follow
+ * the phone, and the rest of the sentence must hold nothing that could introduce or be a code. If unsure, it is hidden.
+ */
+const SENT = String.raw`(?<=(?<!\p{L})(?:send|sends|sent|sending)\s+(?:(?:me|a|an|the|my|another|new|login)\s+){0,3}(?:codes?|otps?)\s+to)\s+(?:my|the|that|this)\s+(?:(?:stolen|lost|old|missing)\s+)?(?:phone|mobile|sim|number|device)(?=\s*(?:$|[.,;!?\n]|(?:so|and|but|because|when|which|instead)(?!\S)))(?![^.!?\n]*(?:[:=\p{Nd}"“]|\s-|(?<!\p{L})(?:is|was|are|were|it.s|zero|one|two|three|four|five|six|seven|eight|nine)(?!\p{L})))`;
+
 /** "my password is ...", "PIN: ...", "code = ..." hides everything up to the end of the phrase. */
-const SAID = new RegExp(String.raw`(?<![\p{L}\p{N}])(${SECRET}(?:\s+(?:number|for\s+[^\s:=]+(?:\s+[^\s:=]+)?))?\s*(?::|=|(?:\s-+\s)|\s(?:is|was|are|were|to)(?!\S)\s*:?))\s*(?!\s*${NEWS})(?:(?![.,;!?](?:\s|$))[^\n])+`, "giu");
+const SAID = new RegExp(String.raw`(?<![\p{L}\p{N}])(${SECRET}(?:\s+(?:number|for\s+[^\s:=]+(?:\s+[^\s:=]+)?))?\s*(?::|=|(?:\s-+\s)|\s(?:is|was|are|were|to(?!${SENT}))(?!\S)\s*:?))\s*(?!\s*${NEWS})(?:(?![.,;!?](?:\s|$))[^\n])+`, "giu");
 /** "password hunter" hides the next word, unless it is a plain word. */
 const NEXT = new RegExp(String.raw`(?<![\p{L}\p{N}])(${SECRET})(\s+)(["'“‘]?[^\s]+)`, "giu");
 /** Four digits in a row, or six with spaces or signs between them. Works for digits in every script. */
