@@ -70,6 +70,36 @@ internet or too many requests.
 "Get ready" on the home page lists six things to do while the person still has the phone, for Android or iPhone. It uses no
 AI and cannot check the phone's settings. The ticks stay in the browser tab.
 
+### Two futures
+
+"Two futures" shows the same simulated theft twice, on one 60-minute clock. On the left nobody acts. On the right the
+owner follows the plan. Doors fall or close as the minutes pass.
+
+It runs the project's own simulation inside the browser. It uses no AI and sends nothing.
+
+**How the example is chosen.** The page runs 500 simulated thefts, seeds 1 to 500, for each future. It shows the average
+loss of both. The animated example is the theft whose difference between the two futures is closest to the average
+difference. If two are equally close, the lower seed wins. We never pick the best-looking one.
+
+Average loss with the usual order of steps (0 means nothing was lost, 100 means everything):
+
+| The phone was | Got ready first | Nobody acts | With the plan |
+|---|---|---|---|
+| Open | No | 83.4 | 48.4 |
+| Open | Yes | 35.6 | 23.7 |
+| Locked | No | 55.9 | 25.8 |
+| Locked | Yes | 5.0 | 3.1 |
+
+**What it cannot show**
+
+- **This is a simulation with guessed values. It is not a prediction.** Other guesses would give other averages.
+- Only the difference is matched to the average. The example's own two losses can be higher or lower than the averages.
+- The right side uses only the order of the person's steps. It does not know which steps really worked.
+- In some thefts the plan does not help, and in a few it does worse. The page shows that as it is.
+- If the person has not said whether the phone was open or locked, the page uses "open" and says so.
+
+After a change in `src`, run `npm run sim` to rebuild the browser files in `public/sim`. A test fails if they are old.
+
 ### Privacy limits
 
 - The message is sent to Google Gemini when the person taps Next. "Skip AI" sends nothing to it. Google's own terms

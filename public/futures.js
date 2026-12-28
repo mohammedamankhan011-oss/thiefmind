@@ -28,7 +28,7 @@ export function newsLine(news, view) {
   if (!news) return "No door has fallen yet.";
   const { taken, total } = view[news.door], what = {taken:"taken",safe:"safe",wonBack:"won back"}[news.what];
   // "Other" is the short name on the house. It holds five things, and one of them changed.
-  if (total > 1) return news.what === "taken" ? `Other: ${taken} of ${total} taken.` : `Other: one ${what}.`;
+  if (total > 1) return news.what === "taken" ? `Other: ${taken} of ${total} taken.` : `Other: 1 ${what}.`;
   return `${NAME[news.door]}: ${what}.`;
 }
 export function exampleLine({ nobody, plan }) {
@@ -95,7 +95,7 @@ async function calculate(settings, order, alive) {
 export function openFutures(main, { lock, order, icons, icon }) {
   const open = lock !== "locked", doors = order || DOOR_IDS, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let ready = false, before = null, minute = 0, timer = 0, run = 0, got = null;
-  main.innerHTML = `<h1 tabindex="-1">Two futures</h1><p>One simulated theft, shown twice. ${PLEDGE}</p>
+  main.innerHTML = `<h1 tabindex="-1">Two futures</h1><p class="fsay">One simulated theft, shown twice. ${PLEDGE}</p>
     <p class="fclock"><b id="fmin">0</b><span>minutes after the theft</span></p>
     <div class="fpair">${SIDES.map(([id, title]) => `<section><h2>${title}</h2>${house(id, title, icons)}<p class="fnews" id="news-${id}"></p></section>`).join("")}</div>
     <div class="fctl"><input type="range" id="fslide" min="0" max="${LENGTH}" value="0" step="1" aria-label="Minutes after the theft">${still ? "" : `<div class="pair"><button class="btn two" data-fplay></button><button class="btn two" data-freplay>Replay</button></div>`}</div>

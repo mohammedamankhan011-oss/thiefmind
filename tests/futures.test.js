@@ -127,6 +127,15 @@ describe("the averages and the example", () => {
   });
 });
 
+test("the README shows the real averages", () => {
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  for (const open of [true, false]) for (const ready of [false, true]) {
+    const sum = summarize(seeds(THEFTS).map((seed) => runPair(seed, futureSettings(open, ready), DOOR_IDS)));
+    expect(readme).toContain(`| ${open ? "Open" : "Locked"} | ${ready ? "Yes" : "No"} | ${sum.nobody.toFixed(1)} | ${sum.plan.toFixed(1)} |`);
+  }
+  expect(readme).toContain(PLEDGE);
+});
+
 describe("the words on the page", () => {
   const view = (more) => ({ taken: 0, danger: 0, safe: 0, wonBack: 0, total: 1, ...more });
   test("it always says that this is a simulation", () => {
@@ -153,7 +162,7 @@ describe("the words on the page", () => {
   test("the news uses door names only, for every theft shown", () => {
     for (const open of [true, false]) for (const seed of seeds(30)) for (const doors of [null, DOOR_IDS]) {
       const story = tellStory(seed, futureSettings(open, false), doors);
-      story.news.forEach((n, i) => expect(newsLine(n, story.minutes[i])).toMatch(/^(No door has fallen yet|(Phone|SIM|Bank|Email): (taken|safe|won back)|Other: (\d of 5 taken|one safe|one won back))\.$/));
+      story.news.forEach((n, i) => expect(newsLine(n, story.minutes[i])).toMatch(/^(No door has fallen yet|(Phone|SIM|Bank|Email): (taken|safe|won back)|Other: (\d of 5 taken|1 safe|1 won back))\.$/));
     }
   });
   test("the page uses no AI, sends nothing, and never loads how a thief does something onto the page", () => {

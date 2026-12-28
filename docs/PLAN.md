@@ -71,6 +71,9 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no database, no 
 | `public/story.js` | What the page remembers, and why the AI was not used |
 | `public/check.js` | Hides secrets, checks the AI's answer, and reads simple messages without AI |
 | `public/moves.js` | The list of moves, the safety rules, and code's own plan |
+| `public/futures.js` | The "Two futures" screen |
+| `src/futures.ts` | Runs one theft twice, the averages, and the choice of the example |
+| `public/sim/` | The simulation from `src`, built for the browser with `npm run sim`. Do not edit by hand |
 | `web/understand.js` | Asks Gemini to read the first message. Retries, backup model and request limits |
 | `web/guardian.js` | The two agents and the safety check |
 | `web/server.js` | Runs the site on one computer. On Vercel, the files in `api/` do this |
@@ -79,6 +82,11 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no database, no 
 five doors: phone, SIM, bank, email and other apps. Family can do some steps through a link. The end page has a police
 complaint to copy. "Practice" is the same rescue, but its buttons do not open real sites. "Get ready" is a checklist for
 before a theft.
+
+**Two futures.** The same simulated theft, shown twice: nobody acts, and with the person's plan. Both sides use the same
+seed and settings. The nine things in the simulation become five doors: "Other" holds the payment app, photos, chats,
+social media and saved passwords. The README explains how the example is chosen. The page cannot say what would happen in
+a real theft. It is hidden for family helpers.
 
 **The two agents.** They run only after a step fails.
 
@@ -101,7 +109,7 @@ The AI only picks from fixed lists. Text written by the AI never reaches the pag
 **Tests**
 
 - `npm test` uses only fake AI replies. It covers the simulation, the learning loop, the secret hiding, the message
-  reader, the safety rules, the agents' loop, the retries, the page's memory and the local server.
+  reader, the safety rules, the agents' loop, the retries, the page's memory, Two futures and the local server.
 - `npm run reliability` asks the real Gemini models. The results are in the README. The situations are made up.
 - The screens themselves were checked by hand and with temporary browser scripts. There is no permanent browser test.
 
