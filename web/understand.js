@@ -198,7 +198,7 @@ export function createEndpoint({ getSend, allow, read, run }) {
 
     if (!allow(request.headers.get("x-real-ip") ?? "unknown")) return json(429, { error: "too_many" });
     const send = getSend();
-    if (!send) return json(503, { error: "no_ai" });
+    if (!send) return json(503, { error: "ai_off" });
     const answer = await run(got.input, send);
     return answer ? json(200, answer) : json(503, { error: "no_ai" });
   };

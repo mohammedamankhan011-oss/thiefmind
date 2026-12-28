@@ -3,6 +3,7 @@
    "Skip AI" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
 import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
+import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
 import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -22,7 +23,6 @@ const ICON = {
 const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
 /* ---------- What we remember ---------- */
-const ORDER = ["phone","sim","bank","email","apps"];
 const LABEL = {phone:"Phone",sim:"SIM",bank:"Bank",email:"Email",apps:"Other apps"};
 const JOB = {phone:"Lock the phone",sim:"Block the SIM",bank:"Call the bank",email:"Protect the email",apps:"Protect other apps"};
 const SAFE = {phone:"Phone locked",sim:"SIM blocked",bank:"Bank told",email:"Email protected",apps:"Other apps protected"};
@@ -31,12 +31,6 @@ const safe = (i) => s.via[i] === "lock_wait" ? "Lock sent, waiting for the phone
 const closed = (i) => s.done[i] === "yes" && s.via[i] !== "lock_wait";
 const helpLink = /^#help=([a-z,]+)&phone=(android|iphone)$/.exec(location.hash);
 const KEY = helpLink ? "thiefmind-helper" : "thiefmind-c";
-const ASKS = ["ask1","ask2","ask3"];
-/* tried: failed moves and why. plan: the moves the agents chose. how: how the last plan was made. failing: the move that just failed.
-   picked: answers the person chose, which reading the message again must not change.
-   qs: the questions to ask. ai: what the AI read, or null. note: shown above the first question. */
-const fresh = () => ({practice:false,text:"",kind:"",lock:"",ago:"",at:0,done:{},via:{},family:[],now:"",helper:null,past:[],qs:[...ASKS],ai:null,note:"",noAI:false,
-  tried:[],plan:[],target:"",how:null,failing:"",story:null,byCode:false,picked:[],prep:[],prepKind:""});
 let s = fresh();
 try { s = {...s,...JSON.parse(sessionStorage.getItem(KEY) || "{}")}; } catch {}
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
@@ -121,7 +115,7 @@ const SHEETS = {
     ${row("clock", "Memory", `What failed so far: ${s.tried.map(x => `${STEPS[x.move]().t} (${WRONG[x.problem].toLowerCase()})`).map(esc).join(", ")}.`)}
     ${row("open", `Thief agent (${ai(h.thiefBy)})`, `Its guess: the thief tries the ${LABEL[h.target].toLowerCase()} next.`)}
     ${sent.map((r, n) => row("lock", `Guardian agent (AI), plan ${n + 1}`, esc(titles(r.plan)) || "An empty plan.") + row("open", "Safety check (Code): sent back", esc(r.broken.slice(0, 2).map(reason).join(" ")))).join("")}
-    ${row("lock", `Guardian agent (${ai(h.planBy)})${sent.length && h.planBy === "ai" ? `, plan ${sent.length + 1}` : ""}`, h.planBy === "ai" ? sent.length ? "It fixed the plan." : "It remembered what failed and wrote a new plan." : sent.length ? "The AI did not give a safe plan, so code made it." : "The AI was not used or did not answer, so code made the plan.")}
+    ${row("lock", `Guardian agent (${ai(h.planBy)})${sent.length && h.planBy === "ai" ? `, plan ${sent.length + 1}` : ""}`, h.planBy === "ai" ? sent.length ? "It fixed the plan." : "It remembered what failed and wrote a new plan." : sent.length ? "The AI did not give a safe plan, so code made it." : `${whyCode(h.failed)} So code made the plan.`)}
     ${row("check", "Safety check (Code): passed", "This plan follows every rule.")}</ul>
     <h3>Your plan now</h3>${list(plan().map(m => esc(STEPS[m]().t)))}`]; },
   call:() => ["Find the right number","<p>Look on the back of the card, or on the bank\u2019s official website.</p><p>Do not use a number from a message, an advert or a search result.</p>"],
@@ -175,37 +169,35 @@ function drawSide() {
 const WAIT_MS = 8000, PLAN_WAIT_MS = 10_500; // A little longer than the server.
 let reading = null;
 const stopReading = () => { reading?.abort(); reading = null; };
-/** A changed message is a new story, so nothing from the old one may stay: no answers, done steps or failed moves. */
-function newStory() {
-  if (s.story !== null && s.story !== s.text) s = {...fresh(),practice:s.practice,at:s.at,text:s.text,prep:s.prep,prepKind:s.prepKind};
-  s.story = s.text;
+function byHand(note, noAI = false) { stopReading(); s = newStory(s); s.noAI = noAI; s.ai = null; s.qs = [...ASKS]; s.note = note; go("ask1"); }
+/** Asks our own server. got is the checked answer, or null. failed is the true reason if there is none. */
+async function askServer(path, body, signal, check) {
+  let status = 0, error = "";
+  try {
+    const r = await fetch(path, {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),signal});
+    const reply = await r.json().catch((e) => { if (signal.aborted) throw e; return null; });
+    status = r.status; error = reply?.error;
+    const got = r.ok ? check(reply) : null;
+    if (got) return { got, failed:"" };
+  } catch {}
+  return { got:null, failed:failReason({online:navigator.onLine,timedOut:signal.aborted,status,error}) };
 }
-function byHand(note, noAI = false) { stopReading(); newStory(); s.noAI = noAI; s.ai = null; s.qs = [...ASKS]; s.note = note; go("ask1"); }
 async function read() {
   if (reading) return;
-  newStory();
+  s = newStory(s);
   const text = hideSecrets(s.text.trim()).slice(0, MAX_TEXT);
   if (!text) return byHand("");
   s.noAI = false;
   if (s.ai?.text === s.text && !s.byCode) return go("understood");
   const mine = reading = new AbortController(), timer = setTimeout(() => mine.abort(), WAIT_MS);
   $("[data-read]").disabled = $("#text").disabled = true; $("[data-read]").textContent = "Reading your message\u2026";
-  let got = null;
-  try {
-    const r = await fetch("/api/understand", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text}),signal:mine.signal});
-    if (r.ok) got = checkAnswer(await r.json());
-  } catch {}
+  const { got, failed } = await askServer("/api/understand", {text}, mine.signal, checkAnswer);
   clearTimeout(timer);
   if (reading !== mine) return; // The person skipped or went back.
   reading = null;
-  // If the AI is busy, code reads what it can. The page says so, and the person checks it.
-  s.byCode = !got; got ||= readMessage(text);
-  const found = {ask1:got.phone,ask2:got.lock,ask3:got.time}, known = ASKS.filter(id => found[id] !== "unknown");
-  if (!known.length && !got.done.length) return byHand(s.byCode ? "The AI is busy now. Please answer 3 short questions." : "Your message did not say enough. Please answer 3 short questions.");
-  for (const id of known) if (!s.picked.includes(id)) s[ASK[id].k] = found[id];
-  // A step counts as done only after the person taps Yes.
-  s.ai = {text:s.text,done:got.done,said:Object.fromEntries(got.done.filter(i => s.done[i] === "yes").map(i => [i,"yes"]))};
-  s.qs = ASKS.filter(id => !known.includes(id)); s.note = "";
+  // If the AI did not answer, code reads what it can. The page says why, and the person checks it.
+  s.byCode = failed;
+  if (!fillIn(s, got || readMessage(text))) return byHand(`${failed ? whyCode(failed) : "Your message did not say enough."} Please answer 3 short questions.`);
   go("understood");
 }
 
@@ -218,18 +210,17 @@ async function replan(problem, note = "") {
   const job = MOVES[s.failing].job;
   s.tried.push({move:s.failing,problem}); s.now = ""; s.failing = "";
   const st = state();
-  let got = null;
+  let got = null, failed = s.helper ? "helper" : s.noAI ? "skipped" : "none";
   if (useAI() && openJobs(st).length) {
     const mine = planning = new AbortController(), timer = setTimeout(() => mine.abort(), PLAN_WAIT_MS);
     $("main").innerHTML = `<h1 tabindex="-1">Changing your plan\u2026</h1><p>Two AI agents are checking what the thief may do and what you can do now.</p><div class="end"><button class="btn two" data-nowait>Don\u2019t wait</button></div>`;
     $("main h1").focus({preventScroll:true}); $("#top").innerHTML = "<span></span><span></span><span></span>";
-    try {
-      const r = await fetch("/api/guardian", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({state:st,note:hideSecrets(note.trim()).slice(0, 200)}),signal:mine.signal});
-      if (r.ok) got = checkGuardian(await r.json(), st);
-    } catch {}
+    ({ got, failed } = await askServer("/api/guardian", {state:st,note:hideSecrets(note.trim()).slice(0, 200)}, mine.signal, (v) => checkGuardian(v, st)));
+    if (mine.signal.reason === "nowait") failed = "nowait";
     clearTimeout(timer); planning = null;
   }
   got ||= {target:codeTarget(st),problem,plan:codePlan(st),thiefBy:"code",planBy:"code",fixes:0};
+  got.failed = failed || (got.planBy === "code" ? "busy" : "");
   if (got.planBy === "code" && got.problem === "other" && note) got.problem = readProblem(job, note);
   s.tried.at(-1).problem = got.problem;
   if (got.planBy === "code") got.plan = codePlan(state());
@@ -240,35 +231,18 @@ async function replan(problem, note = "") {
 
 /* ---------- Screens ---------- */
 const ASK = {
-  ask1:{k:"kind",q:"Which phone was stolen?",a:[["android","Android","Samsung, Google, Xiaomi and most others","phone"],["iphone","iPhone","Made by Apple","phone"]]},
-  ask2:{k:"lock",q:"Was it open or locked?",a:[["open","Open","The screen was on and in use","unlock"],["locked","Locked","The screen was off or locked","lock"],["unknown","I\u2019m not sure","","help"]]},
-  ask3:{k:"ago",q:"How long ago?",a:[["now","Just now","","clock"],["hour","Less than an hour ago","","clock"],["today","Earlier today","","clock"],["before","Yesterday or before","","clock"]]},
-};
-/** "Get ready": what to do before a theft. Settings are from the official Google and Apple help pages linked on the page. Each part closes one door. */
-const PREP = {
-  android:[
-    ["lock","phone","Turn on the theft locks","Open Settings, then Google, All services, Theft protection. Turn on Theft Detection Lock, Offline Device Lock and Remote Lock. Verify your number for Remote Lock."],
-  ],
-  iphone:[
-    ["protect","phone","Turn on Stolen Device Protection","First turn on Find My. Then open Settings, Face ID & Passcode, Stolen Device Protection. It needs iOS 17.3 or newer."],
-  ],
-  both:[
-    ["imei","phone","Write down your IMEI","Dial *#06# to see it. The police form asks for this number. Keep it on paper, not only on the phone."],
-    ["pin","sim","Ask about a SIM PIN","It stops a thief using your SIM in another phone. Ask your phone company how to set it. Do not guess, because wrong tries can block the SIM."],
-    ["numbers","bank","Save two phone numbers","Find the block-card number and the block-SIM number on the official websites. Keep them on paper or with family."],
-    ["backup","email","Add a backup email","Then you can get back in without a text code, which would go to the stolen phone."],
-    ["apps","apps","Hide codes and lock payment apps","Hide message text on the lock screen. Turn on the app lock in every payment app."],
-  ],
+  ask1:{q:"Which phone was stolen?",a:[["android","Android","Samsung, Google, Xiaomi and most others","phone"],["iphone","iPhone","Made by Apple","phone"]]},
+  ask2:{q:"Was it open or locked?",a:[["open","Open","The screen was on and in use","unlock"],["locked","Locked","The screen was off or locked","lock"],["unknown","I\u2019m not sure","","help"]]},
+  ask3:{q:"How long ago?",a:[["now","Just now","","clock"],["hour","Less than an hour ago","","clock"],["today","Earlier today","","clock"],["before","Yesterday or before","","clock"]]},
 };
 const HELP = {android:["Google\u2019s help page","https://support.google.com/android/answer/15146908"],iphone:["Apple\u2019s help page","https://support.apple.com/guide/personal-safety/ips93055ab1a/web"]};
 const prepKind = () => s.prepKind || (/iPhone|iPad/.test(navigator.userAgent) ? "iphone" : "android");
-const prepList = () => [...PREP[prepKind()],...PREP.both];
-const prepDone = (job) => prepList().filter(p => p[1] === job).every(p => s.prep.includes(p[0]));
+const prepList = () => listFor(prepKind()), prepDone = (job) => doorReady(s, prepKind(), job);
 const BACK = {ready:"home",tell:"home",understood:"tell",bank:"rescue",family:"rescue",finish:"rescue",wrong:"rescue"};
 const start = () => s.ai ? "understood" : "tell";
 const afterAsk = (id) => s.qs.includes(id) ? s.qs[s.qs.indexOf(id) + 1] || "rescue" : start();
 const beforeAsk = (id) => s.qs[s.qs.indexOf(id) - 1] || start();
-const answer = (id) => ASK[id].a.find(([v]) => v === s[ASK[id].k])?.[1] || "";
+const answer = (id) => ASK[id].a.find(([v]) => v === s[FIELD[id]])?.[1] || "";
 const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask3:["How long ago","clock"]};
 const SCREEN = {
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
@@ -281,7 +255,7 @@ const SCREEN = {
     <p class="mute">Menus can look different on some phones. Search Settings for \u201ctheft\u201d if you cannot find one. We cannot check your settings. Your ticks stay in this tab.</p>`; },
   tell:() => `<h1 tabindex="-1">What happened?</h1><label for="text">Tell us what happened<textarea id="text" rows="4" maxlength="600" placeholder="Example: A man on a bike took my phone from my hand at the bus stop.">${esc(s.text)}</textarea></label>
     <p class="mute">We put this in your police complaint. You can leave it empty.</p><div class="note"><b>Your message is sent to Google Gemini</b>, an AI that reads it for you. Never type a password, PIN, code or account number here.</div><div class="end"><button class="btn" data-read aria-live="polite">Next</button><button class="btn txt" data-skip>Skip AI</button></div>`,
-  understood:() => { const known = ASKS.filter(id => !s.qs.includes(id)); return `<h1 tabindex="-1">Here is what I understood</h1>${s.byCode ? `<div class="note">The AI is busy, so simple code read your message. Please check it carefully.</div>` : ""}
+  understood:() => { const known = ASKS.filter(id => !s.qs.includes(id)); return `<h1 tabindex="-1">Here is what I understood</h1>${s.byCode ? `<div class="note">${whyCode(s.byCode)} Simple code read your message, so please check it carefully.</div>` : ""}
     ${known.length ? `<p>Is this right? Change anything that is wrong.</p><ul class="rows">${known.map(id => `<li>${icon(ABOUT[id][1])}<span>${answer(id)}<small>${ABOUT[id][0]}</small></span><button data-go="${id}" aria-label="Change: ${ABOUT[id][0]}">Change</button></li>`).join("")}</ul>` : ""}
     ${s.ai.done.length ? `<section class="sect"><h2>Did you already do this?</h2><p class="mute">Tap Yes only if you are sure. If not, the step stays on your list.</p><ul class="rows">${s.ai.done.map(i => `<li>${icon(i)}<span>${SAFE[i]}</span><div class="who" role="group" aria-label="${SAFE[i]}?">${["yes","no"].map(v => `<button data-claim="${i}" data-did="${v}" aria-pressed="${s.ai.said[i] === v}">${v === "yes" ? "Yes" : "No"}</button>`).join("")}</div></li>`).join("")}</ul></section>` : ""}
     <div class="end">${s.qs.length ? `<p class="mute">${s.qs.length > 1 ? `Next, ${s.qs.length} short questions.` : "Next, one short question."}</p>` : ""}<button class="btn" data-go="${s.qs[0] || "rescue"}">Next</button></div>`; },
@@ -309,7 +283,7 @@ function complaint() {
   const ok = ORDER.filter(i => s.done[i] === "yes");
   return `To the police,\n\nI want to report a stolen phone.\n\nName: ____________\nPlace: ____________\nWhen: ${s.ago === "before" ? `before ${day} (add the date and time)` : s.ago === "today" ? `${day}, before ${time}` : `${({now:"just before",hour:"in the hour before"})[s.ago] || "before"} ${time}, ${day}`}\nPhone: ${s.kind === "iphone" ? "iPhone" : "Android"}, model ____________\nIMEI (on the box or receipt): ____________\n\nWhat happened: ${told() || "____________"}\n\nThe phone was ${({open:"unlocked",locked:"locked"})[s.lock] || "possibly unlocked"} when it was taken.\nWhat I have done: ${ok.map(i => i === "sim" ? safe(i) : safe(i).toLowerCase()).join(", ") || "nothing yet"}.\n\nPlease give me a complaint number for my bank.`;
 }
-const askHTML = (id) => { const a = ASK[id], n = s.qs.indexOf(id); return `${s.note && n === 0 ? `<div class="note">${s.note}</div>` : ""}<p class="mute">${n < 0 ? "Change your answer" : `Question ${n + 1} of ${s.qs.length}`}</p><h1 tabindex="-1">${a.q}</h1><div class="choice">${a.a.map(([v,t,h,ic]) => `<button data-pick="${v}" aria-pressed="${s[a.k] === v}">${icon(ic)}<div>${t}${h ? `<span>${h}</span>` : ""}</div></button>`).join("")}</div>`; };
+const askHTML = (id) => { const a = ASK[id], n = s.qs.indexOf(id); return `${s.note && n === 0 ? `<div class="note">${s.note}</div>` : ""}<p class="mute">${n < 0 ? "Change your answer" : `Question ${n + 1} of ${s.qs.length}`}</p><h1 tabindex="-1">${a.q}</h1><div class="choice">${a.a.map(([v,t,h,ic]) => `<button data-pick="${v}" aria-pressed="${s[FIELD[id]] === v}">${icon(ic)}<div>${t}${h ? `<span>${h}</span>` : ""}</div></button>`).join("")}</div>`; };
 function stepHTML() {
   const m = move(), id = MOVES[m].job, x = STEPS[m](), a = x.act, because = s.how ? why() : "";
   const attr = a.url ? (s.practice ? `data-sheet="practice"` : "") : a.go ? `data-go="${a.go}"` : `data-sheet="${a.sheet}"`;
@@ -363,23 +337,19 @@ document.addEventListener("click", (e) => {
     else go(at === "rescue" ? (s.helper ? "home" : s.qs.at(-1) || start()) : ASK[at] ? beforeAsk(at) : BACK[at] === "rescue" && !now() ? "finish" : BACK[at] || "home");
   }
   else if (d.pick) {
-    const id = document.body.dataset.screen;
-    // The other phone type has other ways to lock it, so the phone step starts again. Other failures still count.
-    if (ASK[id].k === "kind" && s.kind && s.kind !== d.pick) { delete s.done.phone; delete s.via.phone; delete s.ai?.said.phone; Object.assign(s, {tried:s.tried.filter(x => MOVES[x.move].job !== "phone"),plan:[],target:"",how:null,now:"",past:[]}); }
-    if (!s.picked.includes(id)) s.picked.push(id);
-    s[ASK[id].k] = d.pick; go(afterAsk(id)); }
+    const id = document.body.dataset.screen; pick(s, id, d.pick); go(afterAsk(id)); }
   else if ("read" in d) read();
   else if ("skip" in d) byHand("", true);
   else if (d.wrong) replan(d.wrong);
   else if ("other" in d) replan("other", $("#note").value);
-  else if ("nowait" in d) planning?.abort();
+  else if ("nowait" in d) planning?.abort("nowait");
   else if (d.claim) { if (d.did === "yes") s.done[d.claim] = "yes"; else delete s.done[d.claim]; s.ai.said[d.claim] = d.did; show(); $(`[data-claim=${d.claim}][data-did=${d.did}]`).focus(); }
   else if (d.done) { remember(); settle(d.done); }
   else if (d.fail) { s.failing = move(); go("wrong"); }
   else if (d.retry) { remember(); delete s.done[d.retry]; s.tried = s.tried.filter(x => MOVES[x.move].job !== d.retry); s.how = null; s.family = s.family.filter(x => x !== d.retry); s.now = d.retry; go("rescue"); }
   else if (d.famdone) { s.done[d.famdone] = "yes"; show(); }
   else if (d.who) { s.family = s.family.filter(x => x !== d.i); if (d.who === "family") s.family.push(d.i); s.now = ""; show(); $(`[data-i=${d.i}][data-who=${d.who}]`).focus(); }
-  else if (d.prep) { s.prep = s.prep.includes(d.prep) ? s.prep.filter(x => x !== d.prep) : [...s.prep,d.prep]; show(); $(`[data-prep=${d.prep}]`).focus({preventScroll:true}); }
+  else if (d.prep) { tick(s, d.prep); show(); $(`[data-prep=${d.prep}]`).focus({preventScroll:true}); }
   else if (d.prepkind) { s.prepKind = d.prepkind; show(); $(`[data-prepkind=${d.prepkind}]`).focus({preventScroll:true}); }
   else if (d.sheet) sheet(d.sheet, b.textContent.trim());
   else if ("share" in d) share(b);
