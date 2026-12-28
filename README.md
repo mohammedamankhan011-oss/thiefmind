@@ -215,7 +215,7 @@ We tested the website's AI on 16 failed steps and 10 first messages, using the r
 What went wrong in the final test:
 
 - The bank kept the person on hold, but the AI's first plan put the bank first again. The safety check sent the plan
-  back, and the AI fixed it.
+  back, and the AI fixed it. This took 2.9 seconds. The home page shows this run.
 - One message said the phone was stolen 8 minutes ago. The AI chose "less than an hour ago", not "just now".
 
 How we tested:

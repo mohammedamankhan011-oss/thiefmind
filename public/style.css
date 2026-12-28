@@ -1,4 +1,4 @@
-:root{color-scheme:light;--main:#0b5f66;--soft:#e8f2f2;--line:#c5d6d7;--ink:#13282b;--mute:#465b5e}
+:root{color-scheme:light;--main:#0b5f66;--soft:#e8f2f2;--line:#c5d6d7;--ink:#13282b;--mute:#465b5e;--night:#0c323b;--deep:#071f26;--lamp:#ffc258;--mist:#b9d2d4}
 *{box-sizing:border-box;min-width:0}
 html{height:100%;-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100%;background:#fff;color:var(--ink);font:17px/1.42 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
@@ -16,10 +16,11 @@ button,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:ma
 #top .r{justify-self:end}#top .name{color:var(--ink);font-weight:750;font-size:18px;display:flex;align-items:center;min-height:48px}
 #top .mid{font-weight:600;text-align:center}
 main{display:flex;flex-direction:column;padding:6px 16px 16px;gap:14px;width:100%;max-width:600px;margin:0 auto}
-aside{display:none;background:var(--soft);flex-direction:column}
+aside{display:none;background:var(--night);color:#fff;flex-direction:column;overflow:hidden}
 [data-screen=home] aside,[data-screen=rescue] aside{display:flex}
-.pic{flex:1;min-height:0;position:relative}.pic svg{position:absolute;inset:0;width:100%;height:100%}
+.pic{flex:1;min-height:0;position:relative}.pic>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .steps{display:none}
+#line,.steps{position:relative}
 #line{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 12px 9px;font-weight:600;text-align:center;line-height:1.25}
 [data-screen=home] #line{display:none}
 /* controls */
@@ -77,17 +78,16 @@ textarea{resize:vertical;line-height:1.42}textarea::placeholder{color:#5d7174;op
 dialog{border:0;padding:0;border-radius:18px 18px 0 0;width:100%;max-width:100%;margin:auto 0 0;color:inherit;max-height:88dvh}
 dialog::backdrop{background:rgba(10,35,38,.5)}
 dialog div.in{padding:22px 18px 18px;display:grid;gap:14px}dialog ol{display:grid;gap:10px;counter-reset:n}dialog li{counter-increment:n;display:grid;grid-template-columns:28px 1fr}dialog li::before{content:counter(n);font-weight:750;color:var(--main)}
-/* the house */
-.room .box{fill:#fff;stroke:#8fabad;stroke-width:1.5}.room text{font-size:17px;font-weight:650;fill:var(--ink)}
-.room .ic,.room .lk{fill:none;stroke:var(--main);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.room .lk{opacity:0;stroke:#fff}
-.room .leaf{fill:#b9cfd1;stroke:#5f8386;stroke-width:1.2;transform-box:fill-box}
-.room .box,.room text,.room .ic,.room .lk,.room .leaf{transition:fill .9s,stroke .9s,opacity .9s,transform .9s ease-in-out}
-#mark{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
-.room .bar{fill:#fff;stroke:var(--main);stroke-width:2;opacity:0;transition:opacity .9s}.room.safe .bar{opacity:1}
-.room.safe .box{fill:var(--main);stroke:var(--main)}.room.safe text{fill:#fff}.room.safe .ic{opacity:0}.room.safe .lk{opacity:1}
-.room.safe .leaf{opacity:0;transform:scaleX(.3)}
-.room.help .box{fill:#cfe2e3}
-#person{transition:transform 1.8s ease-in-out,opacity 1.2s;fill:var(--ink)}
+/* the house at night */
+.room .box{fill:url(#lampG)}.room text{font-size:17px;font-weight:700;fill:var(--ink)}
+.room .ic,.room .lk{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.room .lk{opacity:0;stroke:#fff}
+.room .slat{fill:none;stroke:#0b5f66;stroke-width:1.5;opacity:0}
+.room .box,.room text,.room .ic,.room .lk,.room .slat{transition:fill .7s,opacity .7s}
+.room.safe .box{fill:#127681}.room.safe text{fill:#fff}.room.safe .ic{opacity:0}.room.safe .lk,.room.safe .slat{opacity:1}
+.room.help .box{fill:#9cc3c6}
+#mark{fill:none;stroke:#fff;stroke-width:3;stroke-linejoin:round}
+#person{transition:transform 1.4s ease-in-out,opacity 1.2s;fill:#03141a;stroke:#86adb1;stroke-width:1}
+#person .eyes{stroke:var(--lamp);stroke-width:2}
 @media(prefers-reduced-motion:no-preference){.fade>*{animation:fade .45s ease-out}@keyframes fade{from{opacity:0}}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* laptop: the house on one side, the task on the other */
@@ -98,7 +98,7 @@ dialog div.in{padding:22px 18px 18px;display:grid;gap:14px}dialog ol{display:gri
  aside,[data-screen=home] aside,[data-screen=rescue] aside{display:flex;position:fixed;left:0;top:0;width:50%;height:100vh;height:100dvh;padding:26px 4vw 22px;gap:14px}
  .pic{min-height:220px}
  #line{font-size:22px;padding:0}
- .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.steps li{border-top:5px solid var(--line);padding-top:8px;font-size:16px;font-weight:600;line-height:1.25}.steps small{display:block;font-size:16px;font-weight:450;color:var(--mute)}.steps .safe,.steps .now{border-color:var(--main)}
+ .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.steps li{border-top:5px solid #3b6b74;padding-top:8px;font-size:16px;font-weight:600;line-height:1.25}.steps small{display:block;font-size:16px;font-weight:450;color:var(--mist)}.steps .safe{border-color:#2ba0ac}.steps .now{border-color:var(--lamp)}
  main,[data-screen=home] main,[data-screen=rescue] main{grid-column:2;padding:20px 6vw 40px;max-width:760px;margin:0;gap:20px;justify-content:center}
  [data-screen=ready] main,[data-screen=finish] main,[data-screen=family] main,[data-screen=bank] main{justify-content:flex-start}
  h1,#step h1{font-size:40px}[data-screen=home] h1{font-size:56px}#step{gap:18px}.end{margin-top:0}
@@ -131,3 +131,50 @@ summary{min-height:48px;display:flex;align-items:center;color:var(--main);font-w
 .zoom{position:absolute;right:8px;top:8px;display:grid;gap:6px}.zoom button{display:grid;place-items:center;width:48px;height:48px;border:2px solid var(--main);border-radius:10px;background:#fff;color:var(--main);font-size:26px;font-weight:700;line-height:1}
 .osm{position:absolute;right:0;bottom:0;padding:2px 8px;background:rgba(255,255,255,.92);font-size:14px}.nomap{position:absolute;left:12px;right:68px;top:12px;padding:8px 12px;background:#fff;border-radius:8px;font-weight:600}
 [hidden]{display:none!important}
+
+/* ---------- The full home page ---------- */
+[data-landing]{background:var(--night)}
+[data-landing] #app{display:grid;height:auto;min-height:0;grid-template:auto 1fr/minmax(0,1fr);background:var(--night);color:#fff}
+[data-landing] #top{position:absolute;z-index:3;left:0;right:0;top:0;color:#fff}[data-landing] #top .name{color:#fff;font-size:21px;letter-spacing:-.01em}[data-landing] #top nav{display:none}
+[data-landing] aside{position:sticky;top:0;z-index:2;height:39vh;height:39svh;min-height:200px;padding:0}[data-landing] .pic{margin:46px 18px 0}[data-landing] #line,[data-landing] .steps{display:none}
+[data-landing] main{position:relative;z-index:1;display:block;max-width:none;padding:0 20px;background:var(--deep)}
+.hero{display:grid;gap:10px;padding:16px 0 12px;max-width:560px;margin:auto;min-height:61vh;min-height:61svh;align-content:start}
+[data-landing] h1{font-size:35px;line-height:1.05;letter-spacing:-.025em;font-weight:800;text-wrap:balance}.hero>p,.beat p{color:var(--mist)}.hero .note{color:var(--ink)}
+.btn.lamp,.hero .btn.main{background:var(--lamp);border-color:var(--lamp);color:#0a2329}.btn.ghost,.hero .btn.before{background:var(--deep);border-color:#6f9da2;color:#fff}.hero .btn.before small{color:var(--mist)}.hero .btn.txt{color:#fff}
+[data-landing] :focus-visible{outline-color:var(--lamp)}.band:not(.ends) :focus-visible{outline-color:var(--main)}
+.beats{max-width:560px;margin:auto;padding-bottom:26vh}.beat{min-height:52vh;min-height:52svh;display:grid;align-content:center;gap:10px;opacity:.75;transition:opacity .4s}.beat.on{opacity:1}
+.beat h2{font-size:32px;line-height:1.08;letter-spacing:-.02em;font-weight:750}.beat p{font-size:19px;max-width:30em}
+#more{background:#fff;color:var(--ink);position:relative;z-index:3}
+.band{padding:64px 20px}.wide{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.two-col{gap:34px}.copy{display:grid;gap:16px;align-content:start;justify-items:start}
+#more h2{font-size:32px;line-height:1.08;letter-spacing:-.022em;font-weight:800;text-wrap:balance;max-width:16em}.band p{max-width:36em}#more .btn{width:auto;min-width:min(200px,100%);max-width:100%;padding-inline:26px}
+.log{border:2px solid var(--ink);border-radius:4px;padding:22px 20px;display:grid;gap:16px}.log h3{font-size:19px}.log li{display:grid;grid-template-columns:40px 1fr;gap:14px;padding-bottom:20px;position:relative}
+.log li::before{content:"";position:absolute;left:19px;top:40px;bottom:0;width:2px;background:var(--line)}.log li:last-child::before{display:none}.log li:last-child{padding:0}
+.log .i{width:40px;height:40px;padding:8px;border-radius:50%;background:var(--soft);color:var(--main)}.log .you .i{background:var(--ink);color:#fff}.log .stop .i{background:var(--lamp);color:var(--ink)}.log .ok .i{background:var(--main);color:#fff}
+.log q{display:block;font-size:22px;font-weight:650;line-height:1.25;margin-top:2px}
+.ready-band{background:var(--soft)}.six{display:grid;gap:12px 24px}.six li{display:flex;gap:12px;align-items:center;font-weight:650}.six .i{color:var(--main)}
+.friend{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;justify-items:center}.friend .who button{min-height:48px;padding:0 20px;border:2px solid var(--main);background:#fff;color:var(--main);font-weight:650;font-size:17px}.friend .who button:last-child{border-left:0}.friend .who button[aria-pressed=true]{background:var(--main);color:#fff}
+.handset{width:min(248px,100%);padding:11px;border-radius:36px;background:var(--deep)}.screen{position:relative;height:430px;border-radius:26px;overflow:hidden;background:var(--night);color:#fff}.shut,.seen{position:absolute;inset:0;transition:transform .55s cubic-bezier(.3,.8,.3,1),visibility .55s}
+.shut{display:grid;align-content:center;justify-items:center;gap:14px;background:var(--night);z-index:1}.shut .i{width:44px;height:44px;color:var(--lamp)}.shut small{font-size:16px;color:var(--mist)}.dotrow{display:flex;gap:11px}.dotrow i{width:13px;height:13px;border-radius:50%;border:2px solid #7fa9ad}[data-pin=on] .shut{transform:translateY(-101%);visibility:hidden}[data-pin=off] .seen{visibility:hidden}
+.seen svg{width:100%;height:100%}.seen p{position:absolute;left:10px;right:10px;bottom:10px;padding:12px 14px;border-radius:16px;background:#fff;color:var(--ink);font-size:16px}.seen b{display:block}
+.land{fill:#eaf0ea}.park{fill:#c6dfc6}.river{fill:none;stroke:#a9d3dc;stroke-width:22}.road{fill:none;stroke:#fff;stroke-width:11}.trail{fill:none;stroke:var(--main);stroke-width:4;stroke-dasharray:2 8;stroke-linecap:round}.ring{fill:rgba(11,95,102,.18)}.dot{fill:var(--main);stroke:#fff;stroke-width:3}
+.friend figcaption{min-height:3em;max-width:19em;text-align:center;color:var(--mute)}
+.ends{background:var(--night);color:#fff}.ends p{color:var(--mist)}.towers{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}.towers li{display:grid;gap:4px;line-height:1.25}.towers svg{width:100%;margin-bottom:8px}.towers b{font-size:21px}.towers span{color:var(--mist);font-size:16px}
+.wall{fill:#1d5560}.cap{fill:#dcebea}.towers rect{fill:#0f3942}.towers .lit{fill:var(--lamp)}
+.proof table{border-collapse:collapse;width:100%}.proof th,.proof td{padding:15px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:500;vertical-align:baseline;line-height:1.3}.proof td{font-weight:750;text-align:right;white-space:nowrap;padding-left:18px;font-variant-numeric:tabular-nums}.proof tr:first-child>*{border-top:2px solid var(--ink)}
+.asked{padding-top:0}.asked details{border-bottom:1px solid var(--line)}.asked details:first-child{border-top:2px solid var(--ink)}.asked summary{min-height:62px;color:var(--ink);text-decoration:none;font-size:19px;list-style:none;justify-content:space-between;gap:16px}.asked summary::-webkit-details-marker{display:none}.asked summary::after{content:"+";font-size:28px;font-weight:500;color:var(--main);line-height:1}.asked [open] summary::after{content:"\2013"}.asked details p{padding:0 40px 20px 0}
+.last{background:var(--deep);color:#fff;padding:64px 20px 40px}.last .pair{display:flex;flex-wrap:wrap;gap:12px}.last p{color:var(--mist);font-size:16px;margin-top:26px}
+/* The house stays on top while the text scrolls. A button reached with the keyboard must stop below it. On a very short screen the house scrolls away. */
+@media(max-width:859px){[data-landing] main button{scroll-margin-top:calc(max(39vh,200px) + 12px)}}
+@media(max-width:859px) and (max-height:480px){[data-landing] aside{position:relative}[data-landing] main button{scroll-margin-top:12px}}
+@media(max-width:300px){.proof td{white-space:normal}.friend .who button{padding:0 8px}}
+@media(max-width:380px){[data-landing] h1{font-size:31px}.hero{gap:8px;padding-top:12px}}
+@media(min-width:860px){
+ [data-landing] #app{grid-template:1fr/minmax(0,1fr);min-height:0}
+ [data-landing] #top{display:flex;justify-content:space-between;padding:18px 5vw}[data-landing] #top .mid{display:none}[data-landing] #top .name{font-size:25px}[data-landing] #top nav{display:flex;gap:30px}[data-landing] #top nav button{color:#fff;font-size:18px}
+ [data-landing] aside{grid-area:1/1;position:sticky;left:auto;width:100%;height:100vh;height:100dvh;z-index:0}[data-landing] .pic{position:absolute;margin:0;right:4vw;bottom:11vh;width:47vw;height:72vh}[data-landing] .pic>svg{inset:auto 0 0}[data-landing] .far{fill:#123f49}
+ [data-landing] main{grid-area:1/1;z-index:1;background:none;padding:0 0 0 5vw;width:44vw;max-width:none;margin:0}
+ .hero{min-height:100vh;min-height:100dvh;align-content:center;margin:0;max-width:none;gap:20px;padding:80px 0 60px}[data-landing] h1{font-size:clamp(52px,5.4vw,88px);line-height:.98}.hero>p{font-size:21px}[data-landing] .end{justify-items:start}[data-landing] .hero .btn{max-width:380px}.hero .links{display:none}
+ .beats{margin:0;padding-bottom:30vh}.beat{min-height:74vh;gap:16px}.beat h2{font-size:clamp(38px,3.6vw,56px)}.beat p{font-size:22px;max-width:22em}
+ .band{padding:120px 5vw}#more h2{font-size:clamp(40px,3.8vw,58px)}.copy{gap:22px}.two-col{grid-template-columns:5fr 6fr;gap:7vw;align-items:start}.flip{align-items:center}.six{grid-template-columns:1fr 1fr}.log{padding:32px}.towers{gap:28px}.towers b{font-size:26px}.towers span{font-size:18px}.asked{padding-top:0}.last{padding:120px 5vw 48px}
+}
+@media(min-width:860px) and (max-width:1100px){.six{grid-template-columns:1fr}}

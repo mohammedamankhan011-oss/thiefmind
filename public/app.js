@@ -4,6 +4,7 @@
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
 import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
 import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
+import { beats, more, openHome, showDay } from "./home.js";
 import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -137,28 +138,40 @@ function sheet(name, label) {
   d.showModal(); d.scrollTop = 0; // Focus goes to Close, which can scroll a long sheet to its end.
 }
 
-/* ---------- The house from option B, made quiet ---------- */
+/* ---------- A house at night. Every lit window is a way in for the thief. Closed shutters mean that part is safe. ---------- */
 const FLOOR = [204,148,92], ROOM = {phone:[0,-1],sim:[0,1],bank:[1,-1],email:[1,1],apps:[2,0]};
+/** Other houses in the street: x, width, height, and which small windows are lit. They are only a background. */
+const STREET = [[-640,120,46,"00"],[-505,92,62,"10"],[-398,130,40,"00"],[-252,84,58,"01"],[-156,112,44,"00"],[356,96,110,"0100"],[468,128,78,"0010"],[612,90,134,"010010"],[718,140,90,"1000"]];
 const houseSVG = () => {
+  const slats = (x, y, w, n) => Array.from({length:n}, (_, k) => `M${x} ${y + k * 7}h${w}`).join("");
   const rooms = ORDER.map(i => {
     const [f,d] = ROOM[i], y = FLOOR[f];
-    if (!d) return `<g class="room" data-r="${i}"><path class="box" d="M160 16L276 ${y}H44Z"/><svg class="ic" x="117" y="60" width="23" height="23" viewBox="0 0 24 24">${ICON.apps}</svg><svg class="lk" x="117" y="59" width="23" height="23" viewBox="0 0 24 24">${ICON.lock}</svg><text x="146" y="78">Other</text><rect class="leaf" style="transform-origin:0 50%" x="146" y="${y-5}" width="28" height="5"/><rect class="bar" x="142" y="${y}" width="36" height="6"/></g>`;
-    const x = d < 0 ? 24 : 184, wall = d < 0 ? 123 : 184;
-    return `<g class="room" data-r="${i}"><rect class="box" x="${x}" y="${y-56}" width="112" height="56"/><svg class="ic" x="${d < 0 ? x+9 : x+26}" y="${y-40}" width="24" height="24" viewBox="0 0 24 24">${ICON[i]}</svg><svg class="lk" x="${d < 0 ? x+9 : x+26}" y="${y-41}" width="24" height="24" viewBox="0 0 24 24">${ICON.lock}</svg><text x="${d < 0 ? x+38 : x+55}" y="${y-22}">${LABEL[i]}</text><path class="leaf" style="transform-origin:${d < 0 ? "100%" : "0"} 50%" d="${d < 0 ? `M136 ${y-42}l-11 5v37h11z` : `M184 ${y-42}l11 5v37h-11z`}"/><rect class="bar" x="${d < 0 ? 134 : 179}" y="${y-45}" width="7" height="44" rx="1"/></g>`;
+    if (!d) return `<g class="room" data-r="${i}"><path class="box" d="M160 23L268 88H52Z"/><path class="slat" d="M137 38h46M118 50h84M98 62h124M78 74h164"/><svg class="ic" x="117" y="60" width="23" height="23" viewBox="0 0 24 24">${ICON.apps}</svg><svg class="lk" x="117" y="59" width="23" height="23" viewBox="0 0 24 24">${ICON.lock}</svg><text x="146" y="78">Other</text></g>`;
+    const x = d < 0 ? 24 : 184;
+    return `<g class="room" data-r="${i}"><rect class="box" x="${x+2}" y="${y-51}" width="108" height="46" rx="2"/><path class="slat" d="${slats(x+6, y-44, 100, 6)}"/><svg class="ic" x="${x+11}" y="${y-40}" width="24" height="24" viewBox="0 0 24 24">${ICON[i]}</svg><svg class="lk" x="${x+11}" y="${y-41}" width="24" height="24" viewBox="0 0 24 24">${ICON.lock}</svg><text x="${x+42}" y="${y-22}">${LABEL[i]}</text></g>`;
   }).join("");
-  const stairs = [0,1].map(f => `<path d="M${f ? 178 : 142} ${FLOOR[f]}${Array.from({length:7},() => `v-8h${f ? -5 : 5}`).join("")}" fill="none" stroke="#a9c1c3" stroke-width="1.5"/>`).join("");
-  return `<svg viewBox="-12 0 344 214" role="img" aria-label="A house with five rooms. A closed door means that part is safe.">
-    <path d="M-12 204.5H332" stroke="#8fabad" stroke-width="1.5"/><rect x="136" y="92" width="48" height="112" fill="#d9e7e8"/>${stairs}${rooms}<path id="mark" d=""/>
-    <path d="M10 98L160 7l150 91" fill="none" stroke="#0b5f66" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-    <g id="person"><circle cy="-31" r="6"/><path d="M-8-13q0-10 8-10t8 10v3h-3v10h-4v-8h-2v8h-4v-10h-3z"/></g></svg>`;
+  const stairs = [0,1].map(f => `<path d="M${f ? 178 : 142} ${FLOOR[f]}${Array.from({length:7},() => `v-8h${f ? -5 : 5}`).join("")}" fill="none" stroke="#3f7f88" stroke-width="1.6"/>`).join("");
+  const street = STREET.map(([x,w,h,lit]) => `<path d="M${x} 204v-${h}l${w/2}-26l${w/2} 26v${h}z" fill="#123f49"/>${[...lit].map((v, n) => `<rect x="${x + w * (n % 2 ? .62 : .22)}" y="${204 - h + 14 + Math.floor(n / 2) * 30}" width="${w * .16}" height="13" fill="${v === "1" ? "#b98f4a" : "#1c5560"}"${v === "1" && x < 0 ? ' class="far"' : ""}/>`).join("")}`).join("");
+  return `<svg viewBox="-12 -6 344 214" role="img" aria-label="A house at night with five rooms. A lit room is open to the thief. A closed room is safe.">
+    <defs><linearGradient id="lampG" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffdf9e"/><stop offset="1" stop-color="#ffc258"/></linearGradient></defs>
+    <circle cx="300" cy="10" r="13" fill="#dcebea"/><circle cx="294" cy="6" r="11.500" fill="#0c323b"/>${street}
+    <path d="M-2000 203.5h4000v900h-4000z" fill="#071f26"/><path d="M-2000 204h4000" stroke="#2d6670" stroke-width="1.5"/>
+    <path d="M232 6h20v48h-20z" fill="#1d5560"/><path d="M16 204V94L160 8L304 94V204Z" fill="#1d5560"/><path d="M136 92h48v112h-48z" fill="#0f3942"/>${stairs}${rooms}<path id="mark" d=""/>
+    <path d="M160-5L324 95L315 107L160 12L5 107L-4 95Z" fill="#dcebea"/>
+    <g id="person"><path d="M-10 0L-9-17Q-9-28 0-29Q9-28 9-17L10 0H3.5L1-11h-2L-3.500 0Z"/><path d="M-7-26Q-8-41 0-42Q8-41 7-26Q0-21-7-26Z"/><path class="eyes" d="M-4-33h3.200M1-33h3.200"/></g></svg>`;
 };
 /** The door the thief is most likely to try next: the Thief agent's guess, or code's. */
 const target = () => s.helper ? now() : s.target && s.done[s.target] !== "yes" ? s.target : codeTarget({...state(),jobs:ORDER});
 const THREAT = {phone:"The thief may try to open the phone next.",sim:() => `The thief may try ${my()} SIM next.`,bank:() => `The thief may try ${my()} bank next.`,email:() => `The thief may try ${my()} email next.`,apps:() => `The thief may try ${my()} other apps next.`};
+/** Puts the thief beside a room, outside the house (""), or walking away ("gone"). */
+function movePerson(at) {
+  const p = !at ? [-1,204] : at === "gone" ? [330,204] : at === "apps" ? [160,148] : [ROOM[at][1] < 0 ? 149 : 171, FLOOR[ROOM[at][0]]];
+  $("#person").style.transform = `translate(${p[0]}px,${p[1]}px)`;
+}
 function drawPrep() {
   const next = ORDER.find(i => !prepDone(i));
   for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${prepDone(i) ? "safe" : ""}`);
-  $("#person").style.transform = "translate(8px,204px)"; $("#person").style.opacity = 1; $("#mark").setAttribute("d", "");
+  movePerson(""); $("#person").style.opacity = 1; $("#mark").setAttribute("d", "");
   $("#line").textContent = next ? "Close every door before a thief comes." : "Every door is closed.";
   $(".steps").innerHTML = ORDER.map(i => `<li class="${prepDone(i) ? "safe" : ""}">${LABEL[i]}<small>${prepDone(i) ? "Ready" : "Not yet"}</small></li>`).join("");
 }
@@ -166,10 +179,9 @@ function drawSide() {
   if (document.body.dataset.screen === "ready") return drawPrep();
   const home = document.body.dataset.screen === "home" || !(ready() || s.helper), t = home ? "" : target(), left = ORDER.filter(i => !closed(i));
   for (const i of ORDER) $(`[data-r=${i}]`).setAttribute("class", `room ${!home && closed(i) ? "safe" : ""} ${t === i ? "next" : ""} ${s.family.includes(i) ? "help" : ""}`);
-  const p = home ? [8,204] : !t ? [310,204] : t === "apps" ? [160,148] : [ROOM[t][1] < 0 ? 149 : 171, FLOOR[ROOM[t][0]]];
-  $("#person").style.transform = `translate(${p[0]}px,${p[1]}px)`; $("#person").style.opacity = !home && !t ? .25 : 1;
+  movePerson(home ? "" : t || "gone"); $("#person").style.opacity = !home && !t ? .25 : 1;
   const [f,side] = ROOM[t] || [];
-  $("#mark").setAttribute("d", !t ? "" : side ? `M${side < 0 ? 26 : 186} ${FLOOR[f]-54}h108v52h-108z` : "M160 21L268 90H52Z");
+  $("#mark").setAttribute("d", !t ? "" : side ? `M${side < 0 ? 26 : 186} ${FLOOR[f]-51}h108v46h-108z` : "M160 23L268 88H52Z");
   const w = THREAT[t], line = home ? "Close the doors before the thief gets in." : !left.length ? "Every door is closed." : typeof w === "function" ? w() : w || "Watch for the phone to come online.";
   if ($("#line").textContent !== line) $("#line").textContent = line;
   const cur = now(), on = document.body.dataset.screen === "rescue" || document.body.dataset.screen === "bank";
@@ -269,7 +281,7 @@ const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask
 const SCREEN = {
   futures:() => `<h1 tabindex="-1">Two futures</h1><p>Loading\u2026</p>`,
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><button class="btn two before" data-go="ready"><small>Still have your phone?</small>Get ready before a theft</button><div class="links"><button class="btn txt" data-go="futures">Two futures</button><button class="btn txt" data-start="practice">Practice</button></div></div>`,
+    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">Start now</button><button class="btn two before" data-go="ready"><small>Still have your phone?</small>Get ready before a theft</button><div class="links"><button class="btn txt" data-go="futures">Two futures</button><button class="btn txt" data-start="practice">Practice</button></div></div></div>${beats()}`,
   ready:() => { const k = prepKind(), all = prepList(), n = all.filter(p => s.prep.includes(p[0])).length; return `<h1 tabindex="-1">Get ready before a theft</h1><p>Do these now, while you still have your phone. Together they close every door.</p>
     <div class="who" role="group" aria-label="Your phone">${[["android","Android"],["iphone","iPhone"]].map(([v,t]) => `<button data-prepkind="${v}" aria-pressed="${k === v}">${t}</button>`).join("")}</div>
     <p class="mute" role="status">${n === all.length ? "All done. Every door is closed." : `${n} of ${all.length} done`}</p>
@@ -320,8 +332,11 @@ function drawTop(screen) {
   const list = mine(), n = Math.min(list.length, list.filter(i => s.done[i]).length + 1), tag = s.practice && screen !== "home" ? "Practice" : "";
   const left = screen === "home" ? '<span class="name">ThiefMind</span>' : `<button data-back>${icon("back")}Back</button>`;
   const mid = screen === "rescue" ? `${tag ? "Practice: " : "Step "}${n} of ${list.length}` : tag;
-  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : "<span></span>"}`;
+  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : landing(screen) ? `<nav class="r" aria-label="Pages"><button data-go="ready">Get ready</button><button data-go="futures">Two futures</button><button data-start="practice">Practice</button></nav>` : "<span></span>"}`;
 }
+/** The full home page. A family helper gets only the short one. */
+const landing = (screen) => screen === "home" && !s.helper;
+let stopHome = null;
 function show() {
   // The person left the waiting page. Stop waiting, so a late plan cannot change what they do next. replan then calls show again.
   if (planning) return planning.abort("left");
@@ -333,15 +348,19 @@ function show() {
   if (screen === "wrong" && !MOVES[s.failing]) screen = "rescue";
   if (screen === "bank" && now() !== "bank") screen = "rescue";
   if (screen !== "tell") stopReading();
-  stopFutures?.(); stopFutures = null;
+  stopFutures?.(); stopFutures = null; stopHome?.(); stopHome = null;
   if (screen === "rescue" && !now()) { location.replace("#finish"); return; }
   const same = document.body.dataset.screen === screen;
   document.body.dataset.screen = screen; drawTop(screen);
   $("main").innerHTML = screen === "rescue" ? `<div id="step" class="fade" aria-live="polite">${stepHTML()}</div>` : ASK[screen] ? askHTML(screen) : SCREEN[screen]();
   const c = $("#complaint"); if (c) c.style.height = c.scrollHeight + 6 + "px";
   if (screen === "futures") showFutures();
+  document.body.toggleAttribute("data-landing", landing(screen));
+  const rest = $("#more"); rest.hidden = !landing(screen);
+  if (landing(screen) && !rest.innerHTML) rest.innerHTML = more(icon);
   drawSide(); save();
   if (!same) scrollTo(0,0);
+  if (landing(screen)) stopHome = openHome(movePerson);
   if (screen !== "home") $("main h1").focus({preventScroll:true});
 }
 const go = (x) => { if (location.hash === "#" + x) show(); else location.hash = x; };
@@ -390,6 +409,7 @@ document.addEventListener("click", (e) => {
   else if (d.who) { s.family = s.family.filter(x => x !== d.i); if (d.who === "family") s.family.push(d.i); s.now = ""; show(); $(`[data-i=${d.i}][data-who=${d.who}]`).focus(); }
   else if (d.prep) { tick(s, d.prep); show(); $(`[data-prep=${d.prep}]`).focus({preventScroll:true}); }
   else if (d.prepkind) { s.prepKind = d.prepkind; show(); $(`[data-prepkind=${d.prepkind}]`).focus({preventScroll:true}); }
+  else if (d.day) showDay(d.day);
   else if (d.sheet) sheet(d.sheet, b.textContent.trim());
   else if ("share" in d) share(b);
   else if (d.copy) copy(d.copy, b);

@@ -71,6 +71,7 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no analytics. On
 | `public/story.js` | What the page remembers, and why the AI was not used |
 | `public/check.js` | Hides secrets, checks the AI's answer, and reads simple messages without AI |
 | `public/moves.js` | The list of moves, the safety rules, and code's own plan |
+| `public/home.js` | The home page below the first screen. `tests/home.test.js` compares its numbers with the README |
 | `public/futures.js` | The "Two futures" screen |
 | `src/futures.ts` | Runs one theft twice, the averages, and the choice of the example |
 | `public/sim/` | The simulation from `src`, built for the browser with `npm run sim`. Do not edit by hand |
