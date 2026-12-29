@@ -453,7 +453,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#intro")) lastTap = e.timeStamp; // The tap that ends the opening counts as a first tap.
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if ("help" in d) return openHelp(d.help, s.kind, midRescue());
+  if ("help" in d) return openHelp(d.help, s.kind, midRescue(), ORDER.filter(closed));
   if (d.topic) return askTopic(d.topic);
   if ("helpclose" in d) { closeHelp(); if (d.helpclose === "steps" && AWAY.includes(document.body.dataset.screen)) go("rescue"); return; }
   if (b.form?.id === "helpform") return; // The form sends the question itself.

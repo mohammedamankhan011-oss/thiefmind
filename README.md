@@ -79,15 +79,25 @@ failed step + memory of every failed move
 [web/guardian.js](web/guardian.js) and the rules are in [public/moves.js](public/moves.js).
 
 **3. It finds the right answer in the helper.** "Ask the AI" is on the first screen, and "Help" is on the other pages except Find my phone.
-A person asks in their own words. Gemini may only choose one or two of the answers in
-[public/help.js](public/help.js). The answers were written and checked before, so the helper cannot invent a phone
-number, a website or a rule. If the AI is off or busy, simple code chooses by looking for words, and the page says so.
+A person asks in their own words. Gemini chooses one or two of our checked answers in [public/help.js](public/help.js).
+For an unusual case, such as being abroad with a closed bank, it also writes up to four steps for that person:
+
+```
+question -> Writer (AI)    chooses answers, and writes steps. Each step must name the checked fact it comes from
+         -> Safety code    refuses numbers, unknown websites, promises and dangerous advice
+         -> Checker (AI)   compares each step with its fact
+         -> the person     sees the steps, or only our checked answer if anything failed or took too long
+```
+
+A question about danger always gets our own words, never the AI's. If the AI is off or busy, simple code chooses an
+answer by looking for words, and the page says so. The code is in [web/ask.js](web/ask.js).
 
 ### What normal code does
 
 Code owns the list of possible moves, every word and link on the page, and the safety rules. Examples: never repeat a
 failed move, try to lock the phone before blocking the SIM, and block the SIM first when codes go to the stolen phone.
-The AI can only choose from the list and set the order. Words, links or phone numbers written by the AI are never shown.
+In a rescue, the AI can only choose from the list and set the order. Words, links or phone numbers written by the AI
+are never shown there. Only the helper shows sentences written by the AI, after the checks above.
 Without AI, the website asks three questions and code makes every plan.
 
 If the first Gemini model is busy or gives no answer in 2 seconds, the site also asks a second one and uses the first
@@ -206,7 +216,8 @@ them, only this feature is off.
   apply to what it receives.
 - After a failed step, the phone type, whether it was open or locked, the steps done, the failed moves and any words typed
   there are sent too. We ask Google not to store the request.
-- A question to the helper is sent to Google Gemini too, with the name of the answer read just before it. Tapping a ready
+- A question to the helper is sent to Google Gemini too, with the question before it, the name of the answer
+  read just before it and the rescue steps that are done. Tapping a ready
   question sends nothing. The chat stays in the page until it is reloaded or closed.
 - Long numbers and anything that looks like a password, PIN or code are hidden before sending, and in the police
   complaint. This looks for patterns, mostly in English, so it can miss some. Never type secrets.
