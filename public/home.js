@@ -52,7 +52,7 @@ export const more = (icon) => `
 </div></section>
 <section class="band ready-band"><div class="wide two-col flip">
   <div class="copy"><h2>Let someone you trust find it</h2><p>Choose one or two people. On a normal day they see nothing. If your phone is stolen, you tell them the PIN, and they see its last place.</p>
-    <button class="btn" data-go="ready">Get ready</button><p class="mute">Find my phone works with Android. Beta: not yet tested on a real phone.</p></div>
+    <a class="btn" href="/find.html">Set up Find my phone</a><button class="btn txt" data-go="ready">See the full Get ready list</button><p class="mute">Find my phone works with Android. Beta: not yet tested on a real phone.</p></div>
   <figure class="friend" data-pin="off"><div class="who" role="group" aria-label="What your friend sees"><button data-day="off" aria-pressed="true">Normal day</button><button data-day="on" aria-pressed="false">Phone stolen</button></div>
     <div class="handset"><div class="screen">
       <div class="shut">${icon("lock")}<b>Enter the PIN</b><span class="dotrow"><i></i><i></i><i></i><i></i><i></i><i></i></span><small>Nothing is shown without it.</small></div>
