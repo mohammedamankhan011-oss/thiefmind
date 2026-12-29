@@ -4,7 +4,7 @@
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
 import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
 import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, keep, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
-import { beats, more, openHome, showDay } from "./home.js";
+import { beats, more, menu, openHome, openPart, showDay } from "./home.js";
 import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
 import { playIntro, wantsIntro } from "./intro.js";
 import { ANSWERS, QUESTIONS, cardHTML, doorOf, drillState, failedWords, gaps, guessPlace, newDrill, nextQuestion, placeHTML, question } from "./drill.js";
@@ -386,13 +386,13 @@ function stepHTML() {
   const m = move(), id = MOVES[m].job, x = STEPS[m](), a = x.act, because = s.how ? why() : "";
   const attr = a.url ? (s.practice ? `data-sheet="practice"` : "") : a.go ? `data-go="${a.go}"` : `data-sheet="${a.sheet}"`;
   const big = a.url && !s.practice ? `<a class="btn" href="${a.url}" target="_blank" rel="noopener noreferrer">${a.label}${icon(a.ico)}</a>` : `<button class="btn" ${attr}>${icon(a.ico)}${a.label}</button>`;
-  return `${because ? `<div class="note">${because} <button class="link" data-sheet="how">How we decided</button></div>` : ""}<h1 tabindex="-1">${x.t}</h1><p>${x.b}</p>${big}<div class="pair"><button class="btn two" data-done="${id}">${icon("check")}Done</button><button class="btn two" data-fail="${id}">It didn\u2019t work</button></div>`;
+  return `${because ? `<div class="note">${because} <button class="link" data-sheet="how">How we decided</button></div>` : s.practice && useAI() && !s.tried.length ? `<div class="note">Practice tip: tap \u201cIt didn\u2019t work\u201d to see the two AI agents change the plan.</div>` : ""}<h1 tabindex="-1">${x.t}</h1><p>${x.b}</p>${big}<div class="pair"><button class="btn two" data-done="${id}">${icon("check")}Done</button><button class="btn two" data-fail="${id}">It didn\u2019t work</button></div>`;
 }
 function drawTop(screen) {
   const list = mine(), n = Math.min(list.length, list.filter(i => s.done[i]).length + 1), tag = s.practice && screen !== "home" ? "Practice" : "";
   const left = screen === "home" ? '<span class="name">ThiefMind</span>' : `<button data-back>${icon("back")}Back</button>`;
   const mid = screen === "rescue" ? `${tag ? "Practice: " : "Step "}${n} of ${list.length}` : tag;
-  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : landing(screen) ? `<nav class="r" aria-label="Pages"><button data-how>How it works</button></nav>` : "<span></span>"}`;
+  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : landing(screen) ? `<nav class="r" aria-label="Pages"><button data-how>How it works</button>${menu()}</nav>` : "<span></span>"}`;
 }
 /** The full home page. A family helper gets only the short one. */
 const landing = (screen) => screen === "home" && !s.helper;
@@ -446,7 +446,7 @@ document.addEventListener("click", (e) => {
     if (e.detail && e.timeStamp - lastTap < 500) return;
     if (e.detail) lastTap = e.timeStamp;
   }
-  if (d.start) { badLink = false; s = {...fresh(),practice:d.start === "practice",at:Date.now(),...keep(s)}; if (s.practice) s.text = "A man on a bike took my phone from my hand at the bus stop."; go("tell"); }
+  if (d.start) { badLink = false; s = {...fresh(),practice:d.start === "practice",at:Date.now(),...keep(s)}; if (s.practice) s.text = "A man on a bike grabbed my Samsung 20 minutes ago while I was using the map."; go("tell"); }
   else if (d.go) { if (d.go === "futures") s.from = document.body.dataset.screen; go(d.go); }
   else if ("back" in d) {
     const at = document.body.dataset.screen;
@@ -469,6 +469,7 @@ document.addEventListener("click", (e) => {
   else if (ANSWERS.includes(d.answer)) { s.drill.a[nextQuestion(s.drill)] = d.answer; scrollTo(0,0); go(nextQuestion(s.drill) ? "drill" : "drilled"); }
   else if ("print" in d) print();
   else if ("how" in d) $(".beats").scrollIntoView();
+  else if (d.sec) openPart(d.sec);
   else if ("read" in d) read();
   else if ("skip" in d) byHand("", true);
   else if (d.wrong) replan(d.wrong);

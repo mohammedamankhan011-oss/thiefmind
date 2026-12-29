@@ -83,9 +83,9 @@ describe("numbers on the home page", () => {
   });
 
   it("tells the same facts about recovered phones as the README, with the same sources", () => {
-    const text = plain(part("drill-band"));
+    const text = plain(part("facts"));
     for (const n of ["1,000", "29%", "5.05 million", "1.03 million", "1 in 5"]) { expect(text).toContain(n); expect(words).toContain(n); }
-    for (const [, url] of part("drill-band").matchAll(/href="(https:[^"]+)"/g)) expect(readme).toContain(url);
+    for (const [, url] of part("facts").matchAll(/href="(https:[^"]+)"/g)) expect(readme).toContain(url);
   });
 
   it("has no other number. A new one needs a check above", () => {
