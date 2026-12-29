@@ -30,6 +30,24 @@ describe("numbers on the home page", () => {
     });
   });
 
+  it("says why it uses AI, and the results agree", () => {
+    const text = plain(part("proof")), [ai, all] = row("Understood what went wrong, with AI")[0].split(" of ").map(Number), code = Number(row("Understood what went wrong, simple code only")[0].split(" of ")[0]);
+    expect(text).toContain("AI understood every message about what went wrong. Simple code missed more than a third of them.");
+    expect(ai).toBe(all);
+    expect((all - code) / all).toBeGreaterThan(1 / 3);
+    const [, withAi, codeOnly] = words.match(/Average loss was ([\d.]+) with AI and ([\d.]+) with code only/).map(Number);
+    expect(text).toContain("did about equally well in our simulation");
+    expect(Math.abs(withAi - codeOnly)).toBeLessThan(.5);
+  });
+
+  it("has a picture for a shared link, on the site's own address", () => {
+    const page = read("public/index.html");
+    expect(page).toContain('<meta property="og:image" content="https://thiefmind.vercel.app/share.png">');
+    const png = readFileSync(new URL("../public/share.png", import.meta.url));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(png.length).toBeLessThan(300_000);
+  });
+
   it("shows the three averages of an open phone, rounded, with the same number of lit windows", () => {
     const open = (ready) => readme.split("\n").find((l) => l.startsWith(`| Open | ${ready} |`)).split("|").slice(3, 5).map(Number);
     const towers = [...part("ends").matchAll(/<li>([\s\S]*?)<b>(\d+) lost<\/b><span>(.*?)<\/span>/g)];

@@ -62,12 +62,12 @@ export const more = (icon) => `
 <section class="band ends"><div class="wide two-col"><div class="copy"><h2>The same theft, three endings</h2><p>We ran 500 simulated thefts of an open phone. Each lit window is one point lost out of 100.</p><button class="btn lamp" data-go="futures">Watch it minute by minute</button><p>This is a simulation with guessed values. It is not a prediction.</p></div>
   <ul class="towers">${FUTURES.map(([n, t]) => `<li>${windows(n)}<b>${n} lost</b><span>${t}</span></li>`).join("")}</ul></div></section>
 <section class="band proof"><div class="wide two-col">
-  <div class="copy"><h2>Tested, with the bad results too</h2><p>We wrote the situations and the right answers before the test. It is a small test with made-up situations, not a promise about real thefts.</p></div>
+  <div class="copy"><h2>Tested, with the bad results too</h2><p>We wrote the situations and the right answers before the test. It is a small test with made-up situations, not a promise about real thefts.</p><h3>Why use AI at all?</h3><p>People in trouble do not write like a form. AI understood every message about what went wrong. Simple code missed more than a third of them.</p><p>Once the problem was clear, plans by AI and by code did about equally well in our simulation. So AI understands the person, and code keeps the plan safe.</p></div>
   <table><caption class="fsr">Final test results</caption><tbody>
-    <tr><th scope="row">The AI\u2019s first plan was safe</th><td>15 of 16</td></tr>
-    <tr><th scope="row">A bad plan reached the person</th><td>0 of 16</td></tr>
     <tr><th scope="row">AI understood what went wrong</th><td>15 of 15</td></tr>
     <tr><th scope="row">Simple code understood the same words</th><td>9 of 15</td></tr>
+    <tr><th scope="row">The AI\u2019s first plan was safe</th><td>15 of 16</td></tr>
+    <tr><th scope="row">A bad plan reached the person</th><td>0 of 16</td></tr>
     <tr><th scope="row">AI read the first message fully right</th><td>9 of 10</td></tr>
     <tr><th scope="row">Average loss in our simulation, plans with AI and by code alone</th><td>27.2 and 27.1</td></tr></tbody></table>
 </div></section>

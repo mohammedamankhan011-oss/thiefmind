@@ -131,7 +131,7 @@ const SHEETS = {
   email:() => ["Protect the email",list(["Open a private window in this browser.","Type the email\u2019s web address yourself.","Change the password there. Never type it on this page.","Open the security page. Sign out every device you do not have."])],
   recover:() => ["Recover the email",list(["Go to the email\u2019s own sign-in page.","Tap \u201cForgot password\u201d.","Choose a backup email or a trusted device.","If nothing works, tell the bank not to trust that email."])],
   apps:() => ["Do these in order",list(["Payment and shopping apps","Chat apps. Warn friends not to send money.","Photos and cloud storage","Social media","Saved passwords"]) + "<p class=\"mute\">On each official website, change the password and sign out the stolen phone.</p>"],
-  practice:(label) => ["This is practice",`<p>In a real emergency, this button would do this: <b>${esc(label)}</b>.</p><p>Close this, then tap Done.</p>`],
+  practice:(label) => ["This is practice",`<p>In a real emergency, this button would do this: <b>${esc(label)}</b>.</p><p>${document.body.dataset.screen === "finish" ? "Close this to go back." : "Close this, then tap Done."}</p>`],
   how:() => ["How we changed the plan",`<ul class="rows">${howRows(s.how, `What failed so far: ${s.tried.map(x => `${STEPS[x.move]().t} (${WRONG[x.problem].toLowerCase()})`).map(esc).join(", ")}.`)}</ul>
     <h3>Your plan now</h3>${list(plan().map(m => esc(STEPS[m]().t)))}`],
   call:() => ["Find the right number","<p>Look on the back of the card, or on the bank\u2019s official website.</p><p>Do not use a number from a message, an advert or a search result.</p>"],
@@ -293,6 +293,8 @@ function drillPlan() {
     <details><summary>How the agents decided</summary><ul class="rows">${howRows(d.how, esc(stuck.join(" ")))}</ul></details>`;
 }
 const place = () => s.place ?? guessPlace(navigator.language);
+/** In a practice rescue, the official pages do not really open. */
+const whereHTML = () => { const all = placeHTML(place(), icon); return s.practice && document.body.dataset.screen === "finish" ? all.replace(/<a class="btn two"[^>]*>(.*?)<\/a>/g, `<button class="btn two" data-sheet="practice">$1</button>`) : all; };
 
 /* ---------- Screens ---------- */
 const ASK = {
@@ -322,7 +324,7 @@ const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask
 const SCREEN = {
   futures:() => `<h1 tabindex="-1">Two futures</h1><p>Loading\u2026</p>`,
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button><ul class="trust"><li>${icon("check")}Free</li><li>${icon("check")}No account</li><li>${icon("check")}Works from any phone</li></ul></div></div>${beats()}`,
+    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button><p class="ai">If a step fails, two AI agents change your plan. One of them thinks like the thief.</p><button class="btn txt" data-start="practice">Just looking? Try a practice rescue</button><ul class="trust"><li>${icon("check")}Free</li><li>${icon("check")}No account</li><li>${icon("check")}Works from any phone</li></ul></div></div>${beats()}`,
   drill:() => {
     const d = s.drill, id = d && nextQuestion(d);
     if (!id) return `<h1 tabindex="-1">Your phone was just stolen</h1><p>Not really. This is a drill, like a fire drill. Put your phone face down and do not touch it. If you are reading this on it, just pretend.</p><p>Six quick questions show where you would get stuck.</p>
@@ -367,7 +369,7 @@ const SCREEN = {
     ${fam.length ? `<section class="sect"><h2>With your family</h2><ul class="rows">${fam.map(i => `<li class="open">${icon("family")}<span>${JOB[i]}</span><button data-famdone="${i}">Done</button></li>`).join("")}</ul></section>` : ""}
     ${s.helper ? `<section class="sect"><h2>Tell your family</h2>${words(`I helped with the stolen phone. Done: ${ok.map(i => safe(i)).join(", ") || "nothing yet"}. Still open: ${open.map(i => LABEL[i]).join(", ") || "nothing"}.`).replace("Say this","Send this")}</section>`
       : `<section class="sect"><h2>Your police complaint</h2><label for="complaint"><span class="mute" style="font-weight:450">Fill in the blank lines on the police form, not here.${told() === s.text.trim() ? "" : " <b>We hid private numbers and codes. Please check the text.</b>"}</span><textarea id="complaint" rows="13">${esc(complaint())}</textarea></label><button class="btn" data-copyfrom="complaint">${icon("copy")}<span>Copy complaint</span></button></section>`}
-    ${s.helper ? "" : `<section class="sect"><h2>Block the phone itself</h2><p>Blocking the SIM does not block the phone. The IMEI does, and it links a found phone to you.</p><div id="where" class="sect">${placeHTML(place(), icon)}</div></section>`}
+    ${s.helper ? "" : `<section class="sect"><h2>Block the phone itself</h2><p>Blocking the SIM does not block the phone. The IMEI does, and it links a found phone to you.</p><div id="where" class="sect">${whereHTML()}</div></section>`}
     <div class="note">Do not open links that say your phone was found. Never share a code.</div>
     ${s.helper ? "" : `<section class="sect"><h2>What if nobody had acted?</h2><button class="btn two" data-go="futures">See two futures</button></section>`}
     <section class="sect"><h2>Before you give this phone back</h2><p>Sign out of every account you opened. Then clear this page.</p><button class="btn two" data-clear>Clear this page</button></section>`; },
@@ -495,7 +497,7 @@ function share(b) {
   if (navigator.share && location.protocol.startsWith("http")) navigator.share({title:"Help with a stolen phone",text:"My phone was stolen. Please do these steps for me.",url}).catch(() => {});
   else copy(url, b).then(() => { if (l.textContent === "Copied") l.textContent = "Link copied"; });
 }
-document.addEventListener("change", (e) => { if (e.target.id !== "place") return; s.place = e.target.value; save(); $("#where").innerHTML = placeHTML(s.place, icon); $("#place").focus({preventScroll:true}); });
+document.addEventListener("change", (e) => { if (e.target.id !== "place") return; s.place = e.target.value; save(); $("#where").innerHTML = whereHTML(); $("#place").focus({preventScroll:true}); });
 document.addEventListener("input", (e) => { if (e.target.id === "text") { s.text = e.target.value; save(); } });
 $(".pic").innerHTML = houseSVG();
 if (helpLink || badLink) history.replaceState(null,"","#home");

@@ -20,6 +20,8 @@ No account or key is needed on the live website.
 3. Tap **It didn't work** and type: `It says my phone is switched off.`
 4. Tap **Change my plan**, then **How we decided**. It shows what the AI did and what code did.
 
+For a safe try with the message already written, tap **Try a practice rescue** on the first screen.
+
 Or tap **I still have my phone** and answer as if your own phone were gone. The agents plan around your weak answers.
 
 | To see | Open |
