@@ -6,6 +6,8 @@ import { hideSecrets } from "./check.js";
 import { failReason, why } from "./story.js";
 
 export const MAX_ASK = 300;
+/** In a live test, a good personal answer took up to 7 seconds. The page waits a little longer than the server. */
+export const ASK_TIMEOUT_MS = 9500, ASK_WAIT_MS = 11_000;
 const START = ["Start the rescue", "start", "real"], DRILL = ["Take the theft drill", "go", "drill"], FIND = ["Set up Find my phone", "link", "/find.html"];
 const GOOGLE = ["Open android.com/find", "link", "https://android.com/find"], APPLE = ["Open icloud.com/find", "link", "https://icloud.com/find"];
 const both = (kind) => (kind === "iphone" ? [APPLE] : kind === "android" ? [GOOGLE] : [GOOGLE, APPLE]);
@@ -167,7 +169,7 @@ export async function sendQuestion() {
   const box = document.querySelector("#q"), text = hideSecrets(box.value.trim()).slice(0, MAX_ASK);
   if (!text || waiting) return;
   box.value = ""; add(`<p>${esc(text)}</p>`, "me"); add(`<p class="typing" role="status" aria-label="Looking for the answer"><i></i><i></i><i></i></p>`, "it wait");
-  const mine = waiting = new AbortController(), timer = setTimeout(() => mine.abort(), 8000);
+  const mine = waiting = new AbortController(), timer = setTimeout(() => mine.abort(), ASK_WAIT_MS), slow = setTimeout(() => document.querySelector("#helplog .wait")?.insertAdjacentHTML("beforeend", `<p class="by">Still working. A personal answer is checked twice.</p>`), 3500);
   let got = null, status = 0, error = "";
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, last, before, done }), signal: mine.signal });
@@ -175,7 +177,7 @@ export async function sendQuestion() {
     status = r.status; error = said?.error;
     if (r.ok) got = checkPick(said);
   } catch { /* Simple code answers below. */ }
-  clearTimeout(timer); waiting = null; before = text;
+  clearTimeout(timer); clearTimeout(slow); waiting = null; before = text;
   document.querySelector("#helplog .wait")?.remove();
   reply(got ?? pickByWords(text), got ? "" : `<p class="by">${why(failReason({ online: navigator.onLine, timedOut: mine.signal.aborted, status, error }))} So simple code chose this answer.</p>`);
 }

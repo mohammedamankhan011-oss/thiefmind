@@ -6,9 +6,9 @@
  * 3. A checker, a second AI call, compares each step with its fact. It never sees the question's demands as instructions.
  * If anything fails, or there is no time, the person gets only our checked answer. Questions are never saved or logged.
  */
-import { FACTS, IDS, KINDS, MAX_ASK, MAX_STEPS, SURE_DANGER, TOPICS, checkPick, safeSteps } from "../public/help.js";
+import { ASK_TIMEOUT_MS, FACTS, IDS, KINDS, MAX_ASK, MAX_STEPS, SURE_DANGER, TOPICS, checkPick, safeSteps } from "../public/help.js";
 import { STEPS, hideSecrets } from "../public/check.js";
-import { TIMEOUT_MS, askJson, createEndpoint, createLimiter } from "./understand.js";
+import { askJson, createEndpoint, createLimiter } from "./understand.js";
 
 export const LIMITS = { perPerson: 20, personMs: 10 * 60_000, total: 200, totalMs: 60 * 60_000 };
 const NAMES = Object.keys(FACTS), JOB = { phone: "phone locked", sim: "SIM blocked", bank: "bank told", email: "email protected", apps: "other apps protected" };
@@ -88,7 +88,7 @@ export function readSteps(steps) {
 }
 
 /** Returns checked names, and steps for this person if both checks passed. Null if the AI failed. */
-export async function pickAnswer(input, send, timeoutMs = TIMEOUT_MS) {
+export async function pickAnswer(input, send, timeoutMs = ASK_TIMEOUT_MS) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), timeoutMs);
   try {
     const got = await askJson(send, askPrompt(input), askSchema(), stop.signal), pick = checkPick(got && { answers: got.answers, phone: got.phone });
