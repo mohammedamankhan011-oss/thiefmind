@@ -305,6 +305,7 @@ h1{font-weight:800;letter-spacing:-.022em}
 @media(max-height:480px){#help{height:100dvh;max-height:100dvh}#help .top{padding-block:2px}#help .top small,#helpform label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#helpform{padding-block:8px}}
 @media(max-width:300px){[data-landing] #top [data-how],#help .face{display:none}#help .top{grid-template-columns:1fr auto}}
 @media print{#fab,#help{display:none!important}}
+.lockit{display:grid;gap:12px;padding:20px 18px;border-radius:20px;background:#0c323b;color:#fff}.lockit h2{font-size:23px;letter-spacing:-.015em}.lockit p{color:#d7e6e7}.lockit .btn{background:var(--lamp)!important;border-color:var(--lamp)!important;color:#0a2329!important;box-shadow:none!important}.lockit summary{color:#fff;min-height:48px}.lockit li,.lockit li a{color:#fff!important}.lockit :focus-visible{outline-color:var(--lamp)}
 /* the opening */
 #intro{position:fixed;inset:0;z-index:20;overflow:hidden}#intro .dark{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#0b2c36,#04151b 62%)}
 #intro .word{position:absolute;transform-origin:0 0;will-change:transform}#intro svg{position:absolute;inset:0;display:block;overflow:visible}

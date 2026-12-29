@@ -302,3 +302,14 @@ test("the page keeps its promises", () => {
   expect(map).toContain("https://tile.openstreetmap.org/"); expect(map).toContain('referrerPolicy = "origin"'); expect(map).toContain("openstreetmap.org/copyright");
   expect(csp).toBe("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://tile.openstreetmap.org; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 });
+
+test("the family links on the page are links that the rescue can read", () => {
+  const read = (name) => readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8"), page = read("find.js");
+  const rule = new RegExp(read("app.js").match(/const asked = \/(.+?)\/\.exec/)[1]), links = page.match(/#help=[a-z,]+&phone=[a-z]+/g);
+  expect(links).toEqual(["#help=sim,bank,email,apps&phone=android", "#help=phone,sim,bank,email,apps&phone=iphone"]);
+  for (const link of links) expect(link).toMatch(rule);
+});
+test("what the page says about Remote Lock and Lost Mode follows the Google and Apple help pages", () => {
+  const page = readFileSync(new URL("../public/find.js", import.meta.url), "utf8");
+  for (const words of ["It locks when the phone is online again", "only twice in 24 hours", "verify your phone number", "<b>Location Sharing</b>", "It needs iOS 17.3 or newer", "It locks the iPhone when it is online"]) expect(page).toContain(words);
+});

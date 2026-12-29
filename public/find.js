@@ -92,9 +92,11 @@ function start() {
     let places = [], newest = 0, late = 0, map = null, silent = "";
     const now = () => Math.floor(Date.now() / 1000) + late;
     show(`<h1>Where the phone is</h1><div class="note"><b>${WARNING}</b></div><p id="fresh" class="fresh" role="status">No place has arrived yet. This page looks again every 15 seconds.</p><p id="more" hidden></p>${msg}
+      <section class="lockit"><h2>Lock the phone now</h2><p>Type the stolen phone\u2019s number on Google\u2019s page. Then the thief needs the owner\u2019s screen lock to open it.</p><a class="btn" href="https://android.com/lock" ${outside}>Open android.com/lock${out}</a>
+        <details><summary>It does not work</summary><ul class="dots"><li>The phone must still have its working SIM. If the phone is offline, ask for the lock anyway. It locks when the phone is online again.</li><li>Google allows this only twice in 24 hours.</li><li>If Google asks a security question, ask the owner for the answer.</li><li>Remote Lock may be off on that phone. Then let the owner sign in at <a href="https://android.com/find" ${outside}>android.com/find</a> on your device, in a private window, and tap \u201cMark as lost\u201d.</li></ul></details></section>
       <div id="map" class="map" role="group" aria-label="Map with the last place of the phone" hidden></div>
       <div id="has" class="sect" hidden><ul class="rows facts"><li><span>Place measured<small id="when"></small></span></li><li><span>How exact<small id="exact"></small></span></li><li><span>Battery<small id="batt"></small></span></li></ul>
-      <a id="google" class="btn" ${outside}>Open in Google Maps${out}</a></div><a class="btn two" href="/" target="_blank">Start the rescue</a>
+      <a id="google" class="btn" ${outside}>Open in Google Maps${out}</a></div><section class="sect"><h2>Then close the other doors</h2><p>Block the SIM, tell the bank, protect the email and the other apps. One step at a time, with the words to say.</p><a class="btn" href="/#help=sim,bank,email,apps&phone=android" target="_blank">Next: block the SIM</a></section>
       <details id="before" hidden><summary>Earlier places</summary><ul class="rows" id="list"></ul></details>
       <p class="mute">If the phone is off or offline, or the app is stopped or removed, you see only the last place. A thief can also send a wrong place. The map pictures come from OpenStreetMap, so it can see which area you look at. Google sees the place if you open Google Maps.</p><button class="btn txt" data-close>Close and forget</button>`, (b) => { if ("close" in b.dataset) location.replace("/"); });
     const google = (p) => `https://www.google.com/maps/search/?api=1&query=${p.lat}%2C${p.lon}`;
@@ -133,8 +135,27 @@ function start() {
   // ---------- The owner ----------
   const LIMITS = `<ul class="dots"><li>If the phone is off or offline, or the app is stopped or removed, you see only the last place. A thief can do this.</li><li>We cannot promise that a phone will be found. Also use Google\u2019s own page, <a href="https://www.google.com/android/find" ${outside}>android.com/find</a>.</li><li>The phone sends its place to our server. The server locks it with a key that only your people can open, and does not save the open place. The newest 20 places stay. Everything is deleted after 30 days without an update.</li></ul>`;
   const STOP = `<p>Open the owner page and tap \u201cDelete everything\u201d. Then remove the OwnTracks app from your phone.</p>`;
+  /** The first question. Each phone has its own best way. */
+  function choose() {
+    show(`<h1>Find my phone</h1><p>Set this up once, while you still have your phone. After a theft, a person you trust can find it and lock it in a few taps.</p><p><b>Which phone do you want to protect?</b></p>
+      <div class="choice"><button data-android><div>Android<span>Samsung, Google, Xiaomi and most others</span></div></button><button data-iphone><div>iPhone<span>Made by Apple</span></div></button></div>${msg}
+      <button class="btn txt" data-key>I have an owner key</button>`, (b) => ("android" in b.dataset ? intro() : "iphone" in b.dataset ? iphone() : enter()));
+  }
+  /** Apple does not let other apps do this as well as its own Find My, so we only help to set that up. Nothing is sent or saved. */
+  function iphone() {
+    const steps = `${location.origin}/#help=phone,sim,bank,email,apps&phone=iphone`, words = "If I call you and say that my iPhone was stolen, please open this link and do the steps with me. Please pin this message now.";
+    show(`<h1>Set up your iPhone once</h1><p>On an iPhone, Apple\u2019s own Find My is the best way. A person in your Apple family can see it on a map and lock it from their own Apple device. They need no PIN from us.</p>
+      <section class="sect"><h2>Do this now</h2><ol class="nums"><li>Open Settings and tap your name, then <b>Find My</b>. Turn on <b>Find My iPhone</b> and <b>Send Last Location</b>.</li><li>In Settings, open <b>Family</b> or <b>Family Sharing</b> and add a person you trust. Then tap <b>Location Sharing</b> and share your location with them.</li><li>In Settings, open <b>Face ID & Passcode</b> (or Touch ID & Passcode) and turn on <b>Stolen Device Protection</b>. It needs iOS 17.3 or newer.</li><li>Nobody in your family has an Apple device? Learn your Apple Account password by heart. Then you can sign in at <a href="https://www.icloud.com/find" ${outside}>icloud.com/find</a> on any device. You do not need a code there.</li></ol><a class="btn two" href="https://support.apple.com/101593" ${outside}>Read Apple\u2019s help page${out}</a></section>
+      <section class="sect"><h2>Send them the steps</h2><p>This link shows a person you trust what to do, one step at a time. It holds nothing private.</p><button class="btn" data-steps>Send the steps</button><p id="ok" class="note" role="status" hidden></p></section>
+      <section class="lockit"><h2>If your iPhone is stolen</h2><ol class="nums"><li>Call the person you trust.</li><li>They open the <b>Find My</b> app, tap <b>Devices</b> and choose your iPhone.</li><li>They turn on <b>Lost Mode</b>. It locks the iPhone when it is online.</li></ol></section>
+      <p class="mute">Find My and a passcode must be on before the theft. Menus can look different on some versions.</p><button class="btn txt" data-other>I have an Android phone</button>`, async (b) => {
+      if ("other" in b.dataset) return intro();
+      if (navigator.share) { try { await navigator.share({ text: words, url: steps }); return; } catch (e) { if (e.name === "AbortError") return; } }
+      try { await navigator.clipboard.writeText(`${words}\n${steps}`); tell("The message is copied. Paste it into a chat with the person you trust.", "#ok"); } catch { tell(`Copy this link: ${steps}`, "#ok"); }
+    });
+  }
   async function intro() {
-    show(`<h1>Find my phone</h1><p class="beta">${BETA}</p><p>Your Android phone sends its place through a free app, OwnTracks. One or two people you trust get a private link. They see nothing until you tell them a PIN.</p>
+    show(`<h1>Set up your Android phone</h1><p class="beta">${BETA}</p><p>Your Android phone sends its place through a free app, OwnTracks. One or two people you trust get a private link. They see nothing until you tell them a PIN. Then they see its last place, and can lock it on Google\u2019s page.</p>
       <div class="note"><b>Use this only on your own phone.</b> The people you choose can see where you are when they have the PIN.</div>${msg}
       <button class="btn" data-make>Set it up</button><button class="btn two" data-key>I have an owner key</button>
       <section class="sect"><h2>What you should know</h2>${LIMITS}</section><section class="sect"><h2>How to stop</h2>${STOP}</section>`, (b) => ("make" in b.dataset ? make() : enter()));
@@ -220,7 +241,8 @@ function start() {
       show(`<h1>Your phone and your people</h1><p class="beta">${BETA}</p><p id="status" class="fresh" role="status"></p>${msg}<p id="ok" class="note" role="status" hidden></p>
         <section class="sect"><h2>1. Send the links</h2><p>Send each person their own link. Do not send the PIN with it.</p><ul class="rows people">${people.map((p) => `<li><span>${esc(p.name)}</span><button data-share="${p.slot}" aria-label="Send the link to ${esc(p.name)}">Send link</button><button data-pin="${p.slot}" aria-label="Change the PIN of ${esc(p.name)}">Change PIN</button><button data-remove="${p.slot}" aria-label="Remove ${esc(p.name)}">Remove</button></li>`).join("") || "<li><span>Nobody yet.</span></li>"}</ul>${people.length < 2 ? `<button class="btn two" data-add>Add a person</button>` : ""}</section>
         <section class="sect"><h2>2. Connect your Android phone</h2>${connect()}</section>
-        <section class="sect"><h2>If your phone is stolen</h2><p>Call your people and tell each one their PIN. When you have the phone back, change the PINs. The old PINs stop at once.</p><p>If a link stays locked because someone types wrong PINs, remove the person and add them again. That makes a new link.</p></section>
+        <section class="sect"><h2>3. Let them lock it too</h2><p>On this phone, open Settings, then Google, All services, Theft protection. Turn on <b>Remote Lock</b> and verify your phone number. Your phone needs a screen lock and Google\u2019s Find Hub turned on. After a theft, a person you trust can lock the screen with your phone number. If you add a security question, they need the answer too. Nobody can open it or change your screen lock this way.</p></section>
+        <section class="sect"><h2>If your phone is stolen</h2><p>Call your people and tell each one their PIN. They see the last place, and they can lock the phone on Google\u2019s page. When you have the phone back, change the PINs. The old PINs stop at once.</p><p>If a link stays locked because someone types wrong PINs, remove the person and add them again. That makes a new link.</p></section>
         <section class="sect"><h2>How to stop</h2>${STOP}<button class="btn two" data-delete>Delete everything</button></section>
         <button class="btn" data-leave>Finish and close</button><p class="mute">Your owner key is not saved here. You need it to open this page again.</p>`, click);
       status(); tell(note, "#ok");
@@ -230,7 +252,7 @@ function start() {
     async function click(b) {
       const d = b.dataset, p = people.find((x) => x.slot === (d.share ?? d.pin ?? d.remove));
       if (d.share) {
-        const words = `This is a private link to find my phone. Please keep it. It shows nothing now. If my phone is stolen, I will tell you a PIN.`;
+        const words = `This is a private link to find my phone. Please pin this message, so you can find it fast. It shows nothing now. If my phone is stolen, I will tell you a PIN.`;
         if (navigator.share) { try { await navigator.share({ text: words, url: linkOf(p) }); return; } catch (e) { if (e.name === "AbortError") return; } }
         try { await navigator.clipboard.writeText(`${words}\n${linkOf(p)}`); tell(`The link for ${p.name} is copied. Paste it into a message to ${p.name}.`, "#ok"); } catch { tell(`Copy this link for ${p.name}: ${linkOf(p)}`, "#ok"); }
         $("#ok").scrollIntoView({ block: "center" });
@@ -267,5 +289,5 @@ function start() {
   addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
   addEventListener("hashchange", () => location.reload());
   const hash = location.hash.slice(1), link = readLink(hash);
-  if (link) askPin(link); else { intro(); if (hash) tell("This link is not complete. Ask for it again."); }
+  if (link) askPin(link); else { choose(); if (hash) tell("This link is not complete. Ask for it again."); }
 }

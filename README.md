@@ -175,12 +175,19 @@ After a change in `src`, run `npm run sim` to rebuild the browser files in `publ
 
 ### Find my phone (Beta: not yet tested on a real phone)
 
-If an Android phone is stolen, one or two people the owner trusts can see its last place on a map.
+The owner sets it up once, before a theft. If an Android phone is stolen, one or two people the owner trusts can see its last
+place on a map, open Google's page to lock it, and go straight to the next steps without any questions.
+
+On an iPhone, Apple's own Find My is better, because a person in the same Apple family can find the phone and turn on Lost
+Mode. So for an iPhone, ThiefMind only shows how to set that up, and makes a link with the steps. The rest of this part is about
+Android.
 
 1. The free app [OwnTracks](https://owntracks.org) on the phone sends its place to ThiefMind: after a move of about 100
    metres, at most once a minute, and a repeat about every 15 minutes. A website alone cannot do this in the background.
 2. Each trusted person has a private link. It shows nothing without a PIN.
 3. After a theft, the owner tells them the PIN. Link + PIN show the last place, its time, how exact it is and the battery.
+   The same page helps them lock the phone: Google's own Remote Lock (android.com/lock) needs its phone number, and Remote Lock must be on before the theft. ThiefMind
+   itself cannot lock a phone or change its screen lock. No website can, and that is safer.
 4. When the phone is back, the owner changes the PIN with an owner key that was shown once.
 
 **Give the place to the police. Never go after the thief.** We cannot promise that a phone will be found.
