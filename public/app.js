@@ -6,6 +6,7 @@ import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
 import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, keep, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
 import { beats, more, openHome, showDay } from "./home.js";
 import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
+import { playIntro, wantsIntro } from "./intro.js";
 import { ANSWERS, QUESTIONS, cardHTML, doorOf, drillState, failedWords, gaps, guessPlace, newDrill, nextQuestion, placeHTML, question } from "./drill.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -162,7 +163,7 @@ const houseSVG = () => {
     <path d="M-2000 203.5h4000v900h-4000z" fill="#071f26"/><path d="M-2000 204h4000" stroke="#2d6670" stroke-width="1.5"/>
     <path d="M232 6h20v48h-20z" fill="#1d5560"/><path d="M16 204V94L160 8L304 94V204Z" fill="#1d5560"/><path d="M136 92h48v112h-48z" fill="#0f3942"/>${stairs}${rooms}<path id="mark" d=""/>
     <path d="M160-5L324 95L315 107L160 12L5 107L-4 95Z" fill="#dcebea"/>
-    <g id="person"><path d="M-10 0L-9-17Q-9-28 0-29Q9-28 9-17L10 0H3.5L1-11h-2L-3.500 0Z"/><path d="M-7-26Q-8-41 0-42Q8-41 7-26Q0-21-7-26Z"/><path class="eyes" d="M-4-33h3.200M1-33h3.200"/></g></svg>`;
+    <g id="person"><path d="M-10 0L-9-17Q-9-28 0-29Q9-28 9-17L10 0H3.5L1-11h-2L-3.500 0Z"/><path d="M-7-26Q-8-41 0-42Q8-41 7-26Q0-21-7-26Z"/><path class="eyes" d="M-4-33h3.200"/><path class="eyes" d="M1-33h3.200"/></g></svg>`;
 };
 /** The door the thief is most likely to try next: the Thief agent's guess, or code's. */
 const target = () => s.helper ? now() : s.target && s.done[s.target] !== "yes" ? s.target : codeTarget({...state(),jobs:ORDER});
@@ -435,6 +436,7 @@ async function copy(text, button) {
 }
 let lastTap = -1000;
 document.addEventListener("click", (e) => {
+  if (e.target.closest("#intro")) lastTap = e.timeStamp; // The tap that ends the opening counts as a first tap.
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
   // The second tap of a double tap must not press a button on the next screen. Keyboard clicks have detail 0.
@@ -501,3 +503,4 @@ if (helpLink || badLink) history.replaceState(null,"","#home");
 addEventListener("beforeprint", () => { const p = $("#paper"); if (p) p.open = true; });
 addEventListener("hashchange", () => /^#help=/.test(location.hash) ? location.reload() : show());
 show();
+if (landing(document.body.dataset.screen) && !badLink && scrollY === 0 && wantsIntro()) playIntro();

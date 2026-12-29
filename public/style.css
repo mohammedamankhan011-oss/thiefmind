@@ -241,3 +241,10 @@ h1{font-weight:800;letter-spacing:-.022em}
  .trust{font-size:18px;gap:8px 24px}
 }
 @media print{body,#app,main{background:#fff!important;box-shadow:none!important}}
+
+/* the opening */
+#intro{position:fixed;inset:0;z-index:20;overflow:hidden}#intro .dark{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#0b2c36,#04151b 62%)}
+#intro .word{position:absolute;transform-origin:0 0;will-change:transform}#intro svg{position:absolute;inset:0;display:block;overflow:visible}
+#intro .line path{fill:none;stroke:var(--lamp);stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}#intro .light{fill:#fff;clip-path:inset(100% 0 0 0)}
+#intro i{position:absolute;border-radius:50%;background:var(--lamp);box-shadow:0 0 26px rgba(255,194,88,.75);opacity:0;will-change:transform}
+@media print{#intro{display:none}}
