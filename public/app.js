@@ -145,6 +145,7 @@ function sheet(name, label) {
 const FLOOR = [204,148,92], ROOM = {phone:[0,-1],sim:[0,1],bank:[1,-1],email:[1,1],apps:[2,0]};
 /** Other houses in the street: x, width, height, and which small windows are lit. They are only a background. */
 const STREET = [[-640,120,46,"00"],[-505,92,62,"10"],[-398,130,40,"00"],[-252,84,58,"01"],[-156,112,44,"00"],[356,96,110,"0100"],[468,128,78,"0010"],[612,90,134,"010010"],[718,140,90,"1000"]];
+const STARS = [[-330,-120,1.1],[-280,-40,.8],[-232,-150,.9],[-196,20,.7],[-150,-76,1.1],[-108,-20,.7],[-70,-128,.8],[-34,-52,1],[6,-96,.7],[22,14,.8],[58,-40,1],[96,-140,.8],[118,-16,.7],[176,-70,1],[214,-120,.7],[246,-28,.8],[338,-64,1],[352,40,.7],[392,-120,.8],[430,-10,1]];
 const houseSVG = () => {
   const slats = (x, y, w, n) => Array.from({length:n}, (_, k) => `M${x} ${y + k * 7}h${w}`).join("");
   const rooms = ORDER.map(i => {
@@ -156,8 +157,8 @@ const houseSVG = () => {
   const stairs = [0,1].map(f => `<path d="M${f ? 178 : 142} ${FLOOR[f]}${Array.from({length:7},() => `v-8h${f ? -5 : 5}`).join("")}" fill="none" stroke="#3f7f88" stroke-width="1.6"/>`).join("");
   const street = STREET.map(([x,w,h,lit]) => `<path d="M${x} 204v-${h}l${w/2}-26l${w/2} 26v${h}z" fill="#123f49"/>${[...lit].map((v, n) => `<rect x="${x + w * (n % 2 ? .62 : .22)}" y="${204 - h + 14 + Math.floor(n / 2) * 30}" width="${w * .16}" height="13" fill="${v === "1" ? "#b98f4a" : "#1c5560"}"${v === "1" && x < 0 ? ' class="far"' : ""}/>`).join("")}`).join("");
   return `<svg viewBox="-12 -6 344 214" role="img" aria-label="A house at night with five rooms. A lit room is open to the thief. A closed room is safe.">
-    <defs><linearGradient id="lampG" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffdf9e"/><stop offset="1" stop-color="#ffc258"/></linearGradient></defs>
-    <circle cx="300" cy="10" r="13" fill="#dcebea"/><circle cx="294" cy="6" r="11.500" fill="#0c323b"/>${street}
+    <defs><linearGradient id="lampG" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffdf9e"/><stop offset="1" stop-color="#ffc258"/></linearGradient><radialGradient id="glowG"><stop stop-color="#ffc258" stop-opacity=".34"/><stop offset="1" stop-color="#ffc258" stop-opacity="0"/></radialGradient><radialGradient id="moonG"><stop stop-color="#dcebea" stop-opacity=".3"/><stop offset="1" stop-color="#dcebea" stop-opacity="0"/></radialGradient><mask id="moonM"><rect x="260" y="-30" width="80" height="80" fill="#fff"/><circle cx="293" cy="5" r="11.5" fill="#000"/></mask></defs>
+    <g fill="#dcebea">${STARS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" opacity="${r > .9 ? .8 : .45}"/>`).join("")}</g><circle cx="300" cy="10" r="46" fill="url(#moonG)"/><circle cx="300" cy="10" r="13" fill="#dcebea" mask="url(#moonM)"/>${street}<ellipse id="glow" cx="160" cy="132" rx="235" ry="150" fill="url(#glowG)"/>
     <path d="M-2000 203.5h4000v900h-4000z" fill="#071f26"/><path d="M-2000 204h4000" stroke="#2d6670" stroke-width="1.5"/>
     <path d="M232 6h20v48h-20z" fill="#1d5560"/><path d="M16 204V94L160 8L304 94V204Z" fill="#1d5560"/><path d="M136 92h48v112h-48z" fill="#0f3942"/>${stairs}${rooms}<path id="mark" d=""/>
     <path d="M160-5L324 95L315 107L160 12L5 107L-4 95Z" fill="#dcebea"/>
@@ -320,7 +321,7 @@ const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask
 const SCREEN = {
   futures:() => `<h1 tabindex="-1">Two futures</h1><p>Loading\u2026</p>`,
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button></div></div>${beats()}`,
+    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button><ul class="trust"><li>${icon("check")}Free</li><li>${icon("check")}No account</li><li>${icon("check")}Works from any phone</li></ul></div></div>${beats()}`,
   drill:() => {
     const d = s.drill, id = d && nextQuestion(d);
     if (!id) return `<h1 tabindex="-1">Your phone was just stolen</h1><p>Not really. This is a drill, like a fire drill. Put your phone face down and do not touch it. If you are reading this on it, just pretend.</p><p>Six quick questions show where you would get stuck.</p>

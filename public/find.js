@@ -10,6 +10,7 @@ const APP = "https://play.google.com/store/apps/details?id=org.owntracks.android
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const out = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>`;
 const outside = `target="_blank" rel="noopener noreferrer"`;
+const tickSign = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.500l5 5L20 6.500"/></svg>`;
 
 export function ago(seconds) {
   const s = Math.max(0, Math.floor(seconds)), some = (n, word) => `${n} ${word}${n === 1 ? "" : "s"} ago`;
@@ -140,12 +141,13 @@ function start() {
     const r = await ask({ do: "check" });
     if (r.error && $("[data-make]")) { tell(say(r.error)); for (const b of main.querySelectorAll("button")) b.disabled = true; }
   }
-  const personFields = (n, title) => `<fieldset><legend>${title}</legend><label for="name${n}">Name<input id="name${n}" maxlength="30" autocomplete="off"></label>${pinField("pin" + n, "6-digit PIN for this person")}<button class="link" data-random="pin${n}">Make a PIN for me</button></fieldset>`;
+  const personFields = (n, title) => `<fieldset><legend>${title}</legend><label for="name${n}">Name<input id="name${n}" maxlength="30" autocomplete="off"></label>${pinField("pin" + n, "6-digit PIN for this person")}<button class="link" data-random="pin${n}">Make ${n === 1 ? "another" : "a"} PIN</button></fieldset>`;
   const randomPin = (id) => { let pin; do pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, "0"); while (weakPin(pin)); $("#" + id).value = pin; };
   function make() {
-    show(`<h1>Who do you trust?</h1><p>Choose one or two people. Each one gets a link and a PIN.</p><p><b>Do not send the PINs now.</b> Write them on paper. Tell a person their PIN only when your phone is gone. Do not use a birthday or a PIN you use somewhere else.</p>
-      ${personFields(1, "First person")}${personFields(2, "Second person (you can leave this empty)")}
+    show(`<h1>Who do you trust?</h1><p>Choose one or two people. Each one gets a link and a PIN.</p><p><b>Write the PIN on paper and do not send it now.</b> Tell it only when your phone is gone. We made one for you. You can change it, but do not use a birthday or a PIN you use somewhere else.</p>
+      ${personFields(1, "First person")}<details><summary>Add a second person</summary>${personFields(2, "Second person")}</details>
       <label class="tick" for="mine"><input type="checkbox" id="mine"><span>This is my own phone.</span></label>${msg}<button class="btn" data-next>Next</button>`, (b) => (b.dataset.random ? randomPin(b.dataset.random) : busy(b, "Making the keys\u2026", save)));
+    randomPin("pin1");
     async function save() {
       const people = [1, 2].map((n) => ({ name: $("#name" + n).value.trim(), pin: pinFrom("pin" + n) })).filter((p, i) => i === 0 || p.name || p.pin);
       for (const p of people) { if (!p.name) return tell("Please write a name for each person."); const bad = pinWrong(p.pin); if (bad) return tell(`${p.name}: ${bad}`); }
@@ -160,7 +162,7 @@ function start() {
   function showKey(paper, owner, send) {
     show(`<h1>Write down your owner key</h1><p>With this key you can change a PIN, remove a person or delete everything. <b>We show it only once.</b></p><p class="key" id="key">${paper}</p>
       <div class="note"><b>Keep it on paper or on another device, not on this phone.</b> Write the PINs next to it. If you lose the key, nobody can get it back. Then stop OwnTracks on the phone, and everything is deleted after 30 days.</div>
-      <label class="tick" for="wrote"><input type="checkbox" id="wrote"><span>I wrote down the owner key and the PINs.</span></label>${msg}<button class="btn" data-next>Next</button>`, () => ($("#wrote").checked ? ownerPage(owner, send) : tell("Please write them down first.")));
+      <label class="tick" for="wrote"><input type="checkbox" id="wrote"><span>I wrote down the owner key and the PINs.</span></label>${msg}<button class="btn" data-next>Next</button>`, () => ($("#wrote").checked ? guide(owner, send) : tell("Please write them down first.")));
   }
   function enter(note = "") {
     show(`<h1>Open the owner page</h1><label for="okey">Your owner key<input id="okey" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="60"></label><p class="mute">It has 32 letters and numbers. We do not save it in this browser.</p>${msg}<button class="btn" data-go>Open</button>`, (b) => busy(b, "Opening\u2026", async () => {
@@ -171,6 +173,38 @@ function start() {
     }));
     tell(note); $("#okey").addEventListener("keydown", (e) => { if (e.key === "Enter") $("[data-go]").click(); });
   }
+  /** Connecting OwnTracks, one small step on each screen. The page looks for the first place by itself.
+      since: the last place before this. An older place does not prove that the new connection works. */
+  function guide(owner, send, step = 1, since = 0) {
+    const c = ownTracksConfig(location.origin, owner.id, send), next = (t) => `<button class="btn" data-next>${t}</button>`;
+    const PAGES = [
+      ["Get the OwnTracks app", `<p>It is free. It sends the place of this phone to your private page.</p><a class="btn" href="${APP}" ${outside}>Open Google Play${out}</a>
+        <p>Install it and open it once. When it asks:</p><ul class="dots"><li>Notifications: <b>Allow</b></li><li>Location: <b>Precise</b>, then <b>Allow all the time</b></li></ul><button class="btn two" data-next>I did this</button>`],
+      ["Let us fill in the settings", `<p>In OwnTracks, open the menu, then <b>Preferences</b>, then <b>Remote Control</b>. Turn on <b>Allow external configuration</b>. When it asks, tap <b>Enable</b>.</p><p class="mute">An older version does not have this switch. Then just go on.</p>${next("It is on")}`],
+      ["Connect", `<p>Tap the button. OwnTracks opens with a list of settings. Tap <b>Apply</b> at the bottom, then come back here.</p><p class="mute">An older version has a save sign at the top.</p><a class="btn" id="own" href="${esc(ownTracksLink(c))}">Connect OwnTracks</a><button class="btn two" data-next>I did this</button>
+        <details><summary>The button does not work? Do it by hand</summary><p>In OwnTracks, open Preferences, Connection, and type this:</p><dl class="hand">${[["Mode", "HTTP"], ["URL", c.url], ["Device ID", c.deviceId], ["Tracker ID", c.tid], ["Username", c.username], ["Password", c.password]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><p>Then go to the map, tap the sign for the monitoring mode and choose \u201cSignificant Changes\u201d. In Preferences, Reporting, leave \u201cExtended data\u201d on. It sends the battery level.</p></details>`],
+      ["Send the first place", `<p>Open the OwnTracks map and tap the <b>arrow sign</b> at the top. Then come back here.</p><p class="wait" role="status"><i></i>Waiting for your phone\u2026</p><p class="mute">This page changes by itself when the place arrives. Nothing after a minute? Check that location and internet are on, then tap the arrow sign again.</p><button class="btn two" data-back>Go back one step</button><button class="btn txt" data-later>Do this later</button>`],
+    ];
+    const [title, body] = PAGES[step - 1];
+    show(`<p class="mute">Step ${step} of ${PAGES.length}</p><div class="bar" aria-hidden="true">${PAGES.map((_, i) => `<i class="${i < step ? "on" : ""}"></i>`).join("")}</div><h1>${title}</h1>${body}${msg}${step === 1 ? `<p class="mute">If this page starts again, choose \u201cI have an owner key\u201d and type the key from your paper.</p>` : ""}`, (b) => {
+      if ("next" in b.dataset) guide(owner, send, step + 1, since);
+      if ("back" in b.dataset) guide(owner, send, step - 1, since);
+      if ("later" in b.dataset) return ownerPage(owner, send);
+    });
+    if (step < 3) return;
+    const look = async () => {
+      const r = await ask({ do: "owner", id: owner.id, auth: owner.auth });
+      if (!$(".bar")) return;
+      if (r.error) { if (step === 4) tell(say(r.error)); return; }
+      tell(""); if (r.got > since) connected(owner, send, r);
+    };
+    stop = whileVisible(look, () => 5000);
+  }
+  function connected(owner, send, r) {
+    show(`<div class="yes">${tickSign}</div><h1>Your phone is connected</h1><p>Its first place has arrived. Two small things keep it working:</p>
+      <ol class="nums"><li>Open the phone\u2019s Settings, then Apps, OwnTracks, Battery. Choose <b>Unrestricted</b>. If not, Android may stop the app. Some brands need more: see <a href="https://dontkillmyapp.com" ${outside}>dontkillmyapp.com</a>.</li><li>In OwnTracks, open Preferences, then Remote Control. Turn <b>Allow external configuration</b> off again.</li></ol>
+      <button class="btn" data-go>Next: send the private link</button>`, () => ownerPage(owner, send, r));
+  }
   async function ownerPage(owner, send, first) {
     const act = (more = {}) => ask({ do: "owner", id: owner.id, auth: owner.auth, ...more });
     let got = first ?? await act(), people = [];
@@ -179,16 +213,9 @@ function start() {
     await names();
     const linkOf = (p) => `${location.origin}/find.html#${makeLink(owner.id, p.secret)}`;
     const status = () => { const on = got.got > 0, p = $("#status"); if (!p) return; const words = on ? `Connected. Last update: ${ago(got.now - got.got)}.` : "Not connected yet. No place has arrived."; if (p.textContent !== words) p.textContent = words; p.classList.toggle("old", !on); };
-    const connect = () => { if (!send) return `<p>To connect a phone, or connect it again, make a new connection. The old connection then stops.</p><button class="btn two" data-new>Make a new connection</button>`;
-      const c = ownTracksConfig(location.origin, owner.id, send);
-      return `<p>Do this on the phone you want to find.</p><ol class="nums">
-        <li>Install <a href="${APP}" ${outside}>OwnTracks from Google Play</a> and open it. Go through the welcome pages. Allow notifications. Allow location: \u201cPrecise\u201d and \u201cAllow all the time\u201d.</li>
-        <li>Open the phone\u2019s Settings, then Apps, OwnTracks, Battery. Choose \u201cUnrestricted\u201d. Without this, Android may stop the app. Some brands need more: see <a href="https://dontkillmyapp.com" ${outside}>dontkillmyapp.com</a>.</li>
-        <li>In OwnTracks, open the menu, Preferences, Advanced. Turn on \u201cAllow external configuration\u201d. An older version does not have this switch.</li>
-        <li>Come back to this page and tap the button. In OwnTracks, check the list and tap the save sign at the top.<a class="btn" id="own" href="${esc(ownTracksLink(c))}">Connect OwnTracks</a></li>
-        <li>Turn \u201cAllow external configuration\u201d off again.</li>
-        <li>On the OwnTracks map, tap the send sign at the top. The line above changes to \u201cConnected\u201d.</li></ol>
-        <details><summary>The button does not work? Do it by hand</summary><p>In OwnTracks, open Preferences, Connection, and type this:</p><dl class="hand">${[["Mode", "HTTP"], ["URL", c.url], ["Device ID", c.deviceId], ["Tracker ID", c.tid], ["Username", c.username], ["Password", c.password]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><p>Then go to the map, tap the sign for the monitoring mode and choose \u201cSignificant Changes\u201d. In Preferences, Reporting, leave \u201cExtended data\u201d on. It sends the battery level.</p></details>`; };
+    const connect = () => (send
+      ? `<p>Four small steps, one at a time. Do them on the phone you want to find.</p><button class="btn${got.got > 0 ? " two" : ""}" data-guide>Connect ${got.got > 0 ? "again" : "this phone"}</button>`
+      : `<p>To connect a phone, or connect it again, make a new connection. The old connection then stops.</p><button class="btn two" data-new>Make a new connection</button>`);
     function draw(note = "") {
       show(`<h1>Your phone and your people</h1><p class="beta">${BETA}</p><p id="status" class="fresh" role="status"></p>${msg}<p id="ok" class="note" role="status" hidden></p>
         <section class="sect"><h2>1. Send the links</h2><p>Send each person their own link. Do not send the PIN with it.</p><ul class="rows people">${people.map((p) => `<li><span>${esc(p.name)}</span><button data-share="${p.slot}" aria-label="Send the link to ${esc(p.name)}">Send link</button><button data-pin="${p.slot}" aria-label="Change the PIN of ${esc(p.name)}">Change PIN</button><button data-remove="${p.slot}" aria-label="Remove ${esc(p.name)}">Remove</button></li>`).join("") || "<li><span>Nobody yet.</span></li>"}</ul>${people.length < 2 ? `<button class="btn two" data-add>Add a person</button>` : ""}</section>
@@ -215,7 +242,8 @@ function start() {
         const r = await act({ change: "delete" }); if (r.error) { tell(say(r.error)); return; }
         show(`<h1>Everything is deleted</h1><p>All places, links and PINs are gone from our database.</p><div class="note"><b>One more step:</b> remove the OwnTracks app from your phone. It still sends its place until you do, but nothing is saved.</div><a class="btn" href="/">Back to ThiefMind</a>`, () => {});
       });
-      if ("new" in d) await busy(b, "Making it\u2026", async () => { const next = b64(random(32)), r = await act({ change: "send", send: next }); if (r.error) return tell(say(r.error)); send = next; got = r; draw(); $("#own").scrollIntoView({ block: "center" }); });
+      if ("new" in d) await busy(b, "Making it\u2026", async () => { const next = b64(random(32)), r = await act({ change: "send", send: next }); if (r.error) return tell(say(r.error)); guide(owner, next); });
+      if ("guide" in d) guide(owner, send, 1, got.got);
       if ("leave" in d) location.replace("/");
     }
     function sure(title, words, yes, run) {
