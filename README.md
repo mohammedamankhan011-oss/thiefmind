@@ -78,6 +78,11 @@ failed step + memory of every failed move
 "How we decided" on the page shows which parts were made by AI and which by code. The loop is in
 [web/guardian.js](web/guardian.js) and the rules are in [public/moves.js](public/moves.js).
 
+**3. It finds the right answer in the helper.** "Ask the AI" is on the first screen, and "Help" is on the other pages except Find my phone.
+A person asks in their own words. Gemini may only choose one or two of the answers in
+[public/help.js](public/help.js). The answers were written and checked before, so the helper cannot invent a phone
+number, a website or a rule. If the AI is off or busy, simple code chooses by looking for words, and the page says so.
+
 ### What normal code does
 
 Code owns the list of possible moves, every word and link on the page, and the safety rules. Examples: never repeat a
@@ -201,6 +206,8 @@ them, only this feature is off.
   apply to what it receives.
 - After a failed step, the phone type, whether it was open or locked, the steps done, the failed moves and any words typed
   there are sent too. We ask Google not to store the request.
+- A question to the helper is sent to Google Gemini too, with the name of the answer read just before it. Tapping a ready
+  question sends nothing. The chat stays in the page until it is reloaded or closed.
 - Long numbers and anything that looks like a password, PIN or code are hidden before sending, and in the police
   complaint. This looks for patterns, mostly in English, so it can miss some. Never type secrets.
 - Our server code does not save or log messages. The message and progress stay in the browser tab until it is

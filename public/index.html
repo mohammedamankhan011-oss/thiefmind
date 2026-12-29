@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0a2b34">
 <title>ThiefMind: phone stolen?</title>
 <meta name="description" content="A thief can reach your bank and email through your phone. ThiefMind guides you step by step, and two AI agents change the plan when a step fails.">
@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://thiefmind.vercel.app/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ThiefMind. A house at night with lit windows named Phone, SIM, Bank, Email and Other, and a thief beside it.">
+<meta property="og:image:alt" content="ThiefMind. A house at night with lit windows named Phone, SIM, Bank, Email and Apps, and a thief beside it.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
@@ -24,6 +24,8 @@
 <div id="app"><header id="top"></header><aside><div class="pic"></div><p id="line" aria-live="polite"></p><ul class="steps" aria-label="Steps"></ul></aside><main></main></div>
 <div id="more" hidden></div>
 <dialog id="sheet" aria-labelledby="sheetT"></dialog>
+<dialog id="help" aria-labelledby="helpT"></dialog>
+<button id="fab" data-help="" hidden>Ask for help</button>
 <noscript>Please turn on JavaScript. Or lock your phone at android.com/lock or icloud.com/find.</noscript>
 </body>
 </html>

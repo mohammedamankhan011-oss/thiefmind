@@ -58,7 +58,7 @@ export const WHY = {
   broken:"The AI did not give a usable answer.",
   skipped:"You chose not to use the AI.",
   nowait:"You chose not to wait for the AI.",
-  helper:"The family page does not use AI.",
+  helper:"The family page does not use AI for its plan.",
   none:"There was nothing left for the AI to plan.",
 };
 export const why = (reason) => WHY[reason] || WHY.busy;

@@ -86,7 +86,7 @@ export const more = (icon) => `
   <div class="copy"><h2>Let someone you trust find it</h2><p>Choose one or two people. On a normal day they see nothing. If your phone is stolen, you tell them the PIN, and they see its last place.</p>
     <a class="btn" href="/find.html">Set up Find my phone</a><button class="btn txt" data-go="ready">See the full Get ready list</button><p class="mute">Find my phone works with Android. Beta: not yet tested on a real phone.</p></div>
 </div></section>
-<section class="band ends"><div class="wide"><h2>The same theft, three endings</h2><p>We ran 500 simulated thefts of an open phone. Each lit window is one point lost out of 100. This is a simulation with guessed values. It is not a prediction.</p><button class="btn lamp" data-go="futures">Watch it minute by minute</button>
+<section class="band ends"><div class="wide"><h2>The same theft, three endings</h2><p>We ran 500 simulated thefts of an open phone. Each lit window is one point lost out of 100, so fewer lit windows are better. This is a simulation with guessed values. It is not a prediction.</p><button class="btn lamp" data-go="futures">Watch it minute by minute</button>
   <ul class="towers">${FUTURES.map(([n, t]) => `<li>${windows(n)}<b>${n} lost</b><span>${t}</span></li>`).join("")}</ul></div></section>
 <section class="band proof"><div class="wide">
   <h2>Tested, with the bad results too</h2><p>We wrote the situations and the right answers before the test. It is a small test with made-up situations, not a promise about real thefts.</p>
@@ -103,6 +103,7 @@ export function openHome(place) {
   let at = -1;
   const draw = () => {
     const line = innerWidth < 860 ? innerHeight * .74 : innerHeight * .66;
+    document.querySelector("#fab").hidden = scrollY < innerHeight * .7;
     const n = all.filter((b) => b.firstChild.getBoundingClientRect().top < line).length - 1;
     if (n === at) return;
     at = n;
@@ -126,7 +127,7 @@ export function openHome(place) {
       near.observe(talk); eyes.push(near);
     }
   }
-  return () => { removeEventListener("scroll", draw); removeEventListener("resize", draw); eyes.forEach((e) => e.disconnect()); };
+  return () => { document.querySelector("#fab").hidden = true; removeEventListener("scroll", draw); removeEventListener("resize", draw); eyes.forEach((e) => e.disconnect()); };
 }
 /** Goes to one section of the home page. */
 export function openPart(name) { const e = document.querySelector(`#more .${name}`), h = e.querySelector("h2"); e.scrollIntoView(); h.tabIndex = -1; h.focus({ preventScroll: true }); }

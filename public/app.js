@@ -6,11 +6,13 @@ import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
 import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, keep, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
 import { beats, more, menu, openHome, openPart, showDay } from "./home.js";
 import { MOVES, PROBLEMS, checkGuardian, codePlan, codeTarget, movesFor, openJobs, readProblem } from "./moves.js";
+import { askTopic, closeHelp, openHelp } from "./help.js";
 import { playIntro, wantsIntro } from "./intro.js";
 import { ANSWERS, QUESTIONS, cardHTML, doorOf, drillState, failedWords, gaps, guessPlace, newDrill, nextQuestion, placeHTML, question } from "./drill.js";
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ICON = {
+  chat:'<path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M8 9.500h8M8 12.500h5"/>', pin:'<path d="M12 21s7-6.300 7-11.500a7 7 0 0 0-14 0C5 14.700 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
   phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18.5h2"/>',
   sim:'<path d="M6 3h8l4 4v14H6z"/><rect x="9" y="11" width="6" height="6"/>',
   bank:'<path d="M3 9.5L12 4l9 5.5zM5.5 10v7M10 10v7M14 10v7M18.5 10v7M3 20h18"/>',
@@ -151,7 +153,7 @@ const houseSVG = () => {
   const slats = (x, y, w, n) => Array.from({length:n}, (_, k) => `M${x} ${y + k * 7}h${w}`).join("");
   const rooms = ORDER.map(i => {
     const [f,d] = ROOM[i], y = FLOOR[f];
-    if (!d) return `<g class="room" data-r="${i}"><path class="box" d="M160 23L268 88H52Z"/><path class="slat" d="M137 38h46M118 50h84M98 62h124M78 74h164"/><svg class="ic" x="117" y="60" width="23" height="23" viewBox="0 0 24 24">${ICON.apps}</svg><svg class="lk" x="117" y="59" width="23" height="23" viewBox="0 0 24 24">${ICON.lock}</svg><text x="146" y="78">Other</text></g>`;
+    if (!d) return `<g class="room" data-r="${i}"><path class="box" d="M160 23L268 88H52Z"/><path class="slat" d="M137 38h46M118 50h84M98 62h124M78 74h164"/><svg class="ic" x="117" y="60" width="23" height="23" viewBox="0 0 24 24">${ICON.apps}</svg><svg class="lk" x="117" y="59" width="23" height="23" viewBox="0 0 24 24">${ICON.lock}</svg><text x="146" y="78">Apps</text></g>`;
     const x = d < 0 ? 24 : 184;
     return `<g class="room" data-r="${i}"><rect class="box" x="${x+2}" y="${y-51}" width="108" height="46" rx="2"/><path class="slat" d="${slats(x+6, y-44, 100, 6)}"/><svg class="ic" x="${x+11}" y="${y-40}" width="24" height="24" viewBox="0 0 24 24">${ICON[i]}</svg><svg class="lk" x="${x+11}" y="${y-41}" width="24" height="24" viewBox="0 0 24 24">${ICON.lock}</svg><text x="${x+42}" y="${y-22}">${LABEL[i]}</text></g>`;
   }).join("");
@@ -324,7 +326,7 @@ const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask
 const SCREEN = {
   futures:() => `<h1 tabindex="-1">Two futures</h1><p>Loading\u2026</p>`,
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button><p class="ai">If a step fails, two AI agents change your plan. One of them thinks like the thief.</p><button class="btn txt" data-start="practice">Just looking? Try a practice rescue</button><ul class="trust"><li>${icon("check")}Free</li><li>${icon("check")}No account</li><li>${icon("check")}Works from any phone</li></ul></div></div>${beats()}`,
+    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button><div class="duo"><a class="btn two" href="/find.html">${icon("pin")}Find my phone</a><button class="btn two" data-help="">${icon("chat")}Ask the AI</button></div><p class="ai">Free, no account. If a step fails, two AI agents change your plan. One of them thinks like the thief.</p><button class="btn txt" data-start="practice">Just looking? Try a practice rescue</button></div></div>${beats()}`,
   drill:() => {
     const d = s.drill, id = d && nextQuestion(d);
     if (!id) return `<h1 tabindex="-1">Your phone was just stolen</h1><p>Not really. This is a drill, like a fire drill. Put your phone face down and do not touch it. If you are reading this on it, just pretend.</p><p>Six quick questions show where you would get stuck.</p>
@@ -382,17 +384,27 @@ function complaint() {
   return `To the police,\n\nI want to report a stolen phone.\n\nName: ____________\nPlace: ____________\nWhen: ${s.ago === "before" ? `before ${day} (add the date and time)` : s.ago === "today" ? `${day}, before ${time}` : `${({now:"just before",hour:"in the hour before"})[s.ago] || "before"} ${time}, ${day}`}\nPhone: ${s.kind === "iphone" ? "iPhone" : "Android"}, model ____________\nIMEI (on the box or receipt): ____________\n\nWhat happened: ${told() || "____________"}\n\nThe phone was ${({open:"unlocked",locked:"locked"})[s.lock] || "possibly unlocked"} when it was taken.\nWhat I have done: ${ok.map(i => i === "sim" ? safe(i) : safe(i).toLowerCase()).join(", ") || "nothing yet"}.\n\nPlease give me a complaint number for my bank.`;
 }
 const askHTML = (id) => { const a = ASK[id], n = s.qs.indexOf(id); return `${s.note && n === 0 ? `<div class="note">${s.note}</div>` : ""}<p class="mute">${n < 0 ? "Change your answer" : `Question ${n + 1} of ${s.qs.length}`}</p><h1 tabindex="-1">${a.q}</h1><div class="choice">${a.a.map(([v,t,h,ic]) => `<button data-pick="${v}" aria-pressed="${s[FIELD[id]] === v}">${icon(ic)}<div>${t}${h ? `<span>${h}</span>` : ""}</div></button>`).join("")}</div>`; };
+/** Pages that are not part of a rescue. */
+const AWAY = ["home","drill","drilled","ready","futures"];
+/** "yes" or "practice" if a button in the chat could wipe what the person did in a rescue. */
+function midRescue() {
+  const at = document.body.dataset.screen, away = AWAY.includes(at);
+  if (away && (s.practice || !(s.helper || ready() && (at !== "home" || now())))) return "";
+  return s.practice ? "practice" : "yes";
+}
+/** The helper answer for each step. */
+const HELP_FOR = {phone:"lock",sim:"sim",bank:"bank",email:"email",apps:"apps"};
 function stepHTML() {
   const m = move(), id = MOVES[m].job, x = STEPS[m](), a = x.act, because = s.how ? why() : "";
   const attr = a.url ? (s.practice ? `data-sheet="practice"` : "") : a.go ? `data-go="${a.go}"` : `data-sheet="${a.sheet}"`;
   const big = a.url && !s.practice ? `<a class="btn" href="${a.url}" target="_blank" rel="noopener noreferrer">${a.label}${icon(a.ico)}</a>` : `<button class="btn" ${attr}>${icon(a.ico)}${a.label}</button>`;
-  return `${because ? `<div class="note">${because} <button class="link" data-sheet="how">How we decided</button></div>` : s.practice && useAI() && !s.tried.length ? `<div class="note">Practice tip: tap \u201cIt didn\u2019t work\u201d to see the two AI agents change the plan.</div>` : ""}<h1 tabindex="-1">${x.t}</h1><p>${x.b}</p>${big}<div class="pair"><button class="btn two" data-done="${id}">${icon("check")}Done</button><button class="btn two" data-fail="${id}">It didn\u2019t work</button></div>`;
+  return `${because ? `<div class="note">${because} <button class="link" data-sheet="how">How we decided</button></div>` : s.practice && useAI() && !s.tried.length ? `<div class="note">Practice tip: tap \u201cIt didn\u2019t work\u201d to see the two AI agents change the plan.</div>` : ""}<h1 tabindex="-1">${x.t}</h1><p>${x.b}</p>${big}<div class="pair"><button class="btn two" data-done="${id}">${icon("check")}Done</button><button class="btn two" data-fail="${id}">It didn\u2019t work</button></div><button class="link ask" data-help="${HELP_FOR[id]}">I need help with this step</button>`;
 }
 function drawTop(screen) {
   const list = mine(), n = Math.min(list.length, list.filter(i => s.done[i]).length + 1), tag = s.practice && screen !== "home" ? "Practice" : "";
   const left = screen === "home" ? '<span class="name">ThiefMind</span>' : `<button data-back>${icon("back")}Back</button>`;
   const mid = screen === "rescue" ? `${tag ? "Practice: " : "Step "}${n} of ${list.length}` : tag;
-  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : landing(screen) ? `<nav class="r" aria-label="Pages"><button data-how>How it works</button>${menu()}</nav>` : "<span></span>"}`;
+  $("#top").innerHTML = `${left}<span class="mid">${mid}</span>${screen === "rescue" && !s.helper ? `<button class="r" data-go="family">${icon("family")}Family</button>` : landing(screen) ? `<nav class="r" aria-label="Pages"><button data-how>How it works</button>${menu()}<button data-help="">Help</button></nav>` : screen === "rescue" ? "<span></span>" : `<button class="r" data-help="">${icon("chat")}Help</button>`}`;
 }
 /** The full home page. A family helper gets only the short one. */
 const landing = (screen) => screen === "home" && !s.helper;
@@ -441,6 +453,11 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#intro")) lastTap = e.timeStamp; // The tap that ends the opening counts as a first tap.
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
+  if ("help" in d) return openHelp(d.help, s.kind, midRescue());
+  if (d.topic) return askTopic(d.topic);
+  if ("helpclose" in d) { closeHelp(); if (d.helpclose === "steps" && AWAY.includes(document.body.dataset.screen)) go("rescue"); return; }
+  if (b.form?.id === "helpform") return; // The form sends the question itself.
+  if ($("#help").open) closeHelp(); // A button in the chat opens a page of the website.
   // The second tap of a double tap must not press a button on the next screen. Keyboard clicks have detail 0.
   if (["start","go","back","pick","read","skip","wrong","other","done","fail","retry","famdone","drill","answer"].some(k => k in d)) {
     if (e.detail && e.timeStamp - lastTap < 500) return;

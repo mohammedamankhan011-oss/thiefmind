@@ -44,9 +44,9 @@ export function createSite(understand, guardian, more = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [understand, guardian, find, place] = await Promise.all(["understand", "guardian", "find", "place"].map((name) => import(`../api/${name}.js`)));
+  const [understand, guardian, find, place, ask] = await Promise.all(["understand", "guardian", "find", "place", "ask"].map((name) => import(`../api/${name}.js`)));
   const port = Number(process.env.PORT) || 3000;
-  createSite(understand.POST, guardian.POST, { "/api/find": find.POST, "/api/place": place.POST })
+  createSite(understand.POST, guardian.POST, { "/api/find": find.POST, "/api/place": place.POST, "/api/ask": ask.POST })
     .on("error", (error) => {
       console.error(error.code === "EADDRINUSE" ? `Port ${port} is already in use. Close the other program first.` : `Could not start (${error.code}).`);
       process.exit(1);
