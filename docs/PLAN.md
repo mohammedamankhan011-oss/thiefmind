@@ -68,6 +68,7 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no analytics. On
 | File | Job |
 | --- | --- |
 | `public/app.js` | The screens, and every word and link the person sees |
+| `public/win.js` | Windows on top of a page: the browser's Back button closes them and the person stays on the page |
 | `public/story.js` | What the page remembers, and why the AI was not used |
 | `public/check.js` | Hides secrets, checks the AI's answer, and reads simple messages without AI |
 | `public/moves.js` | The list of moves, the safety rules, and code's own plan |

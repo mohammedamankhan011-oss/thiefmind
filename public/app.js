@@ -3,6 +3,7 @@
    "Answer 3 questions instead" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
 import { FLOOR, ROOM, houseSVG } from "./house.js";
+import { changeUnder, closeOnBack, inWindow, openWindow } from "./win.js";
 import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
 import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, keep, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
 import { beats, more, menu, openHome, openPart, showDay } from "./home.js";
@@ -143,7 +144,7 @@ const SHEETS = {
 function sheet(name, label) {
   const [t,b] = SHEETS[name](label), d = $("#sheet");
   d.innerHTML = `<div class="in"><h2 id="sheetT">${t}</h2>${b}<button class="btn two" data-close>Close</button></div>`;
-  d.showModal(); d.scrollTop = 0; // Focus goes to Close, which can scroll a long sheet to its end.
+  openWindow(d); d.scrollTop = 0; // Focus goes to Close, which can scroll a long sheet to its end.
 }
 
 /** The door the thief is most likely to try next: the Thief agent's guess, or code's. */
@@ -416,7 +417,11 @@ function show() {
   if (landing(screen)) stopHome = openHome(movePerson);
   if (screen !== "home") $("main h1").focus({preventScroll:true});
 }
-const go = (x) => { if (location.hash === "#" + x) show(); else location.hash = x; };
+// From an open window, the new page takes the place of the window's step, so Back goes to the page before it.
+const go = (x) => {
+  const open = $("dialog[open]"); // The AI's answer can come while the person reads the help chat.
+  if (location.hash === "#" + x) show(); else if (open && inWindow()) changeUnder(open, "#" + x, show); else if (inWindow()) location.replace("#" + x); else location.hash = x;
+};
 const remember = () => s.past.push(JSON.stringify({done:s.done,via:s.via,now:s.now,tried:s.tried,plan:s.plan,target:s.target,how:s.how}));
 function settle(id) { s.via[id] = move(); s.done[id] = "yes"; s.now = s.target = ""; s.how = null; go(nextJob() ? "rescue" : "finish"); }
 async function copy(text, button) {
@@ -500,6 +505,7 @@ $(".pic").innerHTML = houseSVG({order:ORDER,label:LABEL,icon:ICON});
 if (helpLink || badLink) history.replaceState(null,"","#home");
 // A closed section prints nothing, so the browser's own print command needs the card open.
 addEventListener("beforeprint", () => { const p = $("#paper"); if (p) p.open = true; });
+addEventListener("popstate", closeOnBack);
 addEventListener("hashchange", () => /^#help=/.test(location.hash) ? location.reload() : show());
 show();
 if (landing(document.body.dataset.screen) && !badLink && scrollY === 0 && wantsIntro()) playIntro();

@@ -3,6 +3,7 @@
    AI compares the two, and code refuses numbers, unknown websites and unsafe advice. If anything fails, only the checked answer is shown.
    If the AI is off or busy, simple code chooses by looking for words. Questions stay in this page until it is closed. */
 import { hideSecrets } from "./check.js";
+import { openWindow } from "./win.js";
 import { failReason, why } from "./story.js";
 
 export const MAX_ASK = 300;
@@ -195,7 +196,7 @@ export function openHelp(topic, phone, inRescue = "", closed = []) {
     document.querySelector("#helpform").addEventListener("submit", (e) => { e.preventDefault(); sendQuestion(); });
     d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
   }
-  if (!d.open) d.showModal();
+  openWindow(d);
   if (topic) askTopic(topic);
   document.querySelector(matchMedia("(pointer: fine)").matches ? "#q" : "#help [data-helpclose]").focus();
 }
