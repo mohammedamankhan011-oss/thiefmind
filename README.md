@@ -2,6 +2,23 @@
 
 **Live website: https://thiefmind.vercel.app**
 
+A stolen phone can open your bank, your email and your other accounts. Lists of steps already exist, but a list does not help
+when a step fails. **ThiefMind changes the plan when real life goes wrong**, and code checks every plan before a person sees it.
+
+![The first screen of ThiefMind. A house at night with lit rooms named Phone, SIM, Bank, Email and Apps, and a thief beside it.](docs/home.jpg)
+
+## For judges, in one minute
+
+| Question | Short answer | Proof |
+|---|---|---|
+| What is new? | One AI agent thinks like the thief. A second one plans the rescue around that guess and every step that already failed. The same agents also run a theft drill **before** a theft. | [web/guardian.js](web/guardian.js) |
+| Can the AI give bad advice? | In a rescue it can only choose from a fixed list of moves. Code tests each plan and sends a bad one back with the reasons. | [public/moves.js](public/moves.js) |
+| What if the AI is down? | A second model is asked. If that fails too, code makes a safe plan, and the page says so. | [web/understand.js](web/understand.js) |
+| Does it work? | In a small final test, 15 of 16 first AI plans were safe, and no unsafe plan reached the person. | [Reliability test](#reliability-test) |
+| Where was AI **not** better? | In our simulation, plans by AI and by code did about equally well: 27.2 and 27.1. We show that too. | [What we found](#what-we-found) |
+| How is location protected? | Each place is locked with a separate key for each trusted person. The PIN never leaves the browser. | [Find my phone](#find-my-phone) |
+| Is the code tested? | 497 automated tests, and a type check for the simulation. The website uses no outside libraries. | [tests](tests) |
+
 ThiefMind has two parts:
 
 - **A website** for a stolen phone. Before a theft it helps people get ready. After one it guides them step by step, and
@@ -20,7 +37,7 @@ No account or key is needed on the live website.
 3. Tap **It didn't work** and type: `It says my phone is switched off.`
 4. Tap **Change my plan**, then **How we decided**. It shows what the AI did and what code did.
 
-For a safe try with the message already written, tap **Try a practice rescue** on the first screen.
+For a safe try with the message already written, tap **Practice rescue** on the first screen. A short video is under **How to use**.
 
 Or tap **I still have my phone** and answer as if your own phone were gone. The agents plan around your weak answers.
 
@@ -233,6 +250,14 @@ them, only this feature is off.
 - The server logs only the Gemini model name and error status, never the message or the key.
 - The request limit is basic: it is kept in memory and uses the visitor's internet address.
 - The website cannot check whether a step really worked. It shows what the person marked as done.
+
+### If many people use it
+
+- The rescue saves nothing about a person on our server. Only the request limit keeps an internet address in memory for a short time. So the web host can run many copies of it at the same time.
+- Google's limit for Gemini or our own request limit is reached first. Then code makes the plans, so a rescue still works. More use needs a paid plan.
+- A firewall rule on the web host allows 60 requests a minute from one internet address. The code has its own limits too.
+- Find my phone needs a database, so it has its own monthly limit. If it stops, the rescue still works.
+- Help to block a phone in a new country is one more entry in [public/drill.js](public/drill.js). The pages are in English only for now.
 
 ## The simulation
 
