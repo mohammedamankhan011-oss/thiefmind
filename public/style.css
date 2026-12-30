@@ -312,3 +312,16 @@ h1{font-weight:800;letter-spacing:-.022em}
 #intro .line path{fill:none;stroke:var(--lamp);stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}#intro .light{fill:#fff;clip-path:inset(100% 0 0 0)}
 #intro i{position:absolute;border-radius:50%;background:var(--lamp);box-shadow:0 0 26px rgba(255,194,88,.75);opacity:0;will-change:transform}
 @media print{#intro{display:none}}
+
+/* ---------- The paper-cut night: house.js draws it, these lines bring it to life ---------- */
+.room .rim{fill:none;stroke:#0a2a33;stroke-width:1.6}.room .in{transition:opacity .7s}.room.safe .in,.room.help .in{opacity:0}.room.safe .box{fill:#127681}
+#person{stroke:none}#person .body{fill:#04141a;stroke:#6fa3a9;stroke-width:.9;stroke-linejoin:round}#person .tool{fill:#dcebea;stroke:none}#person .torch{fill:url(#torchG)}#person .cast{fill:#020c10;opacity:.55}
+[data-landing] aside{background:radial-gradient(90% 80% at 76% 12%,#1d5a66 0,rgba(29,90,102,0) 70%),linear-gradient(#06202a,#0d3843 62%,#071f26)}
+@media(max-width:859px){[data-landing] aside{background:linear-gradient(#06202a,#11434e)}#post{display:none}}
+@media(prefers-reduced-motion:no-preference){.cloud{animation:drift 26s ease-in-out infinite alternate}.cloud.slow{animation-duration:38s;animation-direction:alternate-reverse}@keyframes drift{from{transform:translateX(-14px)}to{transform:translateX(22px)}}.torch{animation:seek 5s ease-in-out infinite;transform-origin:12px -17px}@keyframes seek{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}}
+.also{display:flex;flex-wrap:wrap;gap:0 20px}@media(max-width:859px){.also{gap:0 16px}.also>*{font-size:16px!important}}.also>*{display:inline-flex;align-items:center;min-height:48px;padding:0;border:0;background:none;color:#fff;font:inherit;font-size:17px;font-weight:600;text-decoration:underline;text-decoration-color:var(--lamp);text-decoration-thickness:2px;text-underline-offset:6px;cursor:pointer}
+@media(hover:hover){.also>:hover{color:var(--lamp)}}
+@media(min-width:860px){[data-landing] h1{font-size:clamp(56px,6vw,104px);line-height:.98;letter-spacing:-.035em}.hero{gap:20px!important}.also>*{font-size:18px}[data-landing] .pic{right:3vw;bottom:13vh;width:50vw;height:74vh}}
+.spill,.torch{transition:opacity .7s}svg:has([data-r=phone].safe) .spill.a,svg:has([data-r=sim].safe) .spill.b,svg:not(:has(.room:not(.safe))) .torch{opacity:0}body:not([data-landing]) #post{display:none}
+/* Find my phone on a laptop has the same night behind it as on a phone. */
+@media(min-width:860px){body[data-screen=find]{background:radial-gradient(70% 420px at 72% 0,#1d5a66,rgba(29,90,102,0)),linear-gradient(#06202a,#0d3843 520px) #0d3843}[data-screen=find] #top :is(a,button,.name){color:#fff}[data-screen=find] #top :focus-visible{outline-color:var(--lamp)}}

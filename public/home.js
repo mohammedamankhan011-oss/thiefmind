@@ -3,6 +3,7 @@
    Every number here is from README.md. Nothing is sent, and no AI is used. */
 import { ORDER } from "./story.js";
 import { question } from "./drill.js";
+import { THIEF } from "./house.js";
 
 const BEATS = [
   ["", "Every lit window is a way in", "Your phone leads to your SIM, your bank, your email and your apps. We help you close them in the right order."],
@@ -41,7 +42,7 @@ const ASKED = [
 ];
 
 /** The two agents, as people. */
-const BODY = `<path d="M-10 0L-9-17Q-9-28 0-29Q9-28 9-17L10 0H3.500L1-11h-2L-3.500 0Z"/><path d="M-7-26Q-8-41 0-42Q8-41 7-26Q0-21-7-26Z"/>`;
+const BODY = THIEF;
 const WHO = {
   thief:`<svg class="who thief" viewBox="-13 -45 26 34" aria-hidden="true">${BODY}<path class="eyes" d="M-4-33h3.200M1-33h3.200"/></svg>`,
   guard:`<svg class="who guard" viewBox="-13 -45 26 34" aria-hidden="true">${BODY}<path class="eyes" d="M-4-33h3.200M1-33h3.200"/><path class="shield" d="M0-23l5 2v4q0 4-5 6q-5-2-5-6v-4z"/></svg>`,

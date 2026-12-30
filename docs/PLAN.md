@@ -71,6 +71,7 @@ Plain HTML, CSS and JavaScript. No outside libraries, no login, no analytics. On
 | `public/story.js` | What the page remembers, and why the AI was not used |
 | `public/check.js` | Hides secrets, checks the AI's answer, and reads simple messages without AI |
 | `public/moves.js` | The list of moves, the safety rules, and code's own plan |
+| `public/house.js` | The drawing of the house at night, its rooms and the thief |
 | `public/home.js` | The home page below the first screen. `tests/home.test.js` compares its numbers with the README |
 | `public/drill.js` | The theft drill: questions, fixes, the paper card, and official pages for blocking a phone |
 | `public/futures.js` | The "Two futures" screen |

@@ -2,6 +2,7 @@
    Progress stays in this browser tab, so a reload does not lose it.
    "Answer 3 questions instead" sends nothing. Otherwise "What happened?" is sent once, and after a step fails, the state of the rescue.
    The AI can fill in answers and choose the order of moves. Every word, link and piece of advice is written here. */
+import { FLOOR, ROOM, houseSVG } from "./house.js";
 import { MAX_TEXT, checkAnswer, hideSecrets, readMessage } from "./check.js";
 import { ASKS, FIELD, ORDER, failReason, fillIn, fresh, keep, newStory, pick, prepDone as doorReady, prepList as listFor, tick, why as whyCode } from "./story.js";
 import { beats, more, menu, openHome, openPart, showDay } from "./home.js";
@@ -144,29 +145,6 @@ function sheet(name, label) {
   d.showModal(); d.scrollTop = 0; // Focus goes to Close, which can scroll a long sheet to its end.
 }
 
-/* ---------- A house at night. Every lit window is a way in for the thief. Closed shutters mean that part is safe. ---------- */
-const FLOOR = [204,148,92], ROOM = {phone:[0,-1],sim:[0,1],bank:[1,-1],email:[1,1],apps:[2,0]};
-/** Other houses in the street: x, width, height, and which small windows are lit. They are only a background. */
-const STREET = [[-640,120,46,"00"],[-505,92,62,"10"],[-398,130,40,"00"],[-252,84,58,"01"],[-156,112,44,"00"],[356,96,110,"0100"],[468,128,78,"0010"],[612,90,134,"010010"],[718,140,90,"1000"]];
-const STARS = [[-330,-120,1.1],[-280,-40,.8],[-232,-150,.9],[-196,20,.7],[-150,-76,1.1],[-108,-20,.7],[-70,-128,.8],[-34,-52,1],[6,-96,.7],[22,14,.8],[58,-40,1],[96,-140,.8],[118,-16,.7],[176,-70,1],[214,-120,.7],[246,-28,.8],[338,-64,1],[352,40,.7],[392,-120,.8],[430,-10,1]];
-const houseSVG = () => {
-  const slats = (x, y, w, n) => Array.from({length:n}, (_, k) => `M${x} ${y + k * 7}h${w}`).join("");
-  const rooms = ORDER.map(i => {
-    const [f,d] = ROOM[i], y = FLOOR[f];
-    if (!d) return `<g class="room" data-r="${i}"><path class="box" d="M160 23L268 88H52Z"/><path class="slat" d="M137 38h46M118 50h84M98 62h124M78 74h164"/><svg class="ic" x="117" y="60" width="23" height="23" viewBox="0 0 24 24">${ICON.apps}</svg><svg class="lk" x="117" y="59" width="23" height="23" viewBox="0 0 24 24">${ICON.lock}</svg><text x="146" y="78">Apps</text></g>`;
-    const x = d < 0 ? 24 : 184;
-    return `<g class="room" data-r="${i}"><rect class="box" x="${x+2}" y="${y-51}" width="108" height="46" rx="2"/><path class="slat" d="${slats(x+6, y-44, 100, 6)}"/><svg class="ic" x="${x+11}" y="${y-40}" width="24" height="24" viewBox="0 0 24 24">${ICON[i]}</svg><svg class="lk" x="${x+11}" y="${y-41}" width="24" height="24" viewBox="0 0 24 24">${ICON.lock}</svg><text x="${x+42}" y="${y-22}">${LABEL[i]}</text></g>`;
-  }).join("");
-  const stairs = [0,1].map(f => `<path d="M${f ? 178 : 142} ${FLOOR[f]}${Array.from({length:7},() => `v-8h${f ? -5 : 5}`).join("")}" fill="none" stroke="#3f7f88" stroke-width="1.6"/>`).join("");
-  const street = STREET.map(([x,w,h,lit]) => `<path d="M${x} 204v-${h}l${w/2}-26l${w/2} 26v${h}z" fill="#123f49"/>${[...lit].map((v, n) => `<rect x="${x + w * (n % 2 ? .62 : .22)}" y="${204 - h + 14 + Math.floor(n / 2) * 30}" width="${w * .16}" height="13" fill="${v === "1" ? "#b98f4a" : "#1c5560"}"${v === "1" && x < 0 ? ' class="far"' : ""}/>`).join("")}`).join("");
-  return `<svg viewBox="-12 -6 344 214" role="img" aria-label="A house at night with five rooms. A lit room is open to the thief. A closed room is safe.">
-    <defs><linearGradient id="lampG" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffdf9e"/><stop offset="1" stop-color="#ffc258"/></linearGradient><radialGradient id="glowG"><stop stop-color="#ffc258" stop-opacity=".34"/><stop offset="1" stop-color="#ffc258" stop-opacity="0"/></radialGradient><radialGradient id="moonG"><stop stop-color="#dcebea" stop-opacity=".3"/><stop offset="1" stop-color="#dcebea" stop-opacity="0"/></radialGradient><mask id="moonM"><rect x="260" y="-30" width="80" height="80" fill="#fff"/><circle cx="293" cy="5" r="11.5" fill="#000"/></mask></defs>
-    <g fill="#dcebea">${STARS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" opacity="${r > .9 ? .8 : .45}"/>`).join("")}</g><circle cx="300" cy="10" r="46" fill="url(#moonG)"/><circle cx="300" cy="10" r="13" fill="#dcebea" mask="url(#moonM)"/>${street}<ellipse id="glow" cx="160" cy="132" rx="235" ry="150" fill="url(#glowG)"/>
-    <path d="M-2000 203.5h4000v900h-4000z" fill="#071f26"/><path d="M-2000 204h4000" stroke="#2d6670" stroke-width="1.5"/>
-    <path d="M232 6h20v48h-20z" fill="#1d5560"/><path d="M16 204V94L160 8L304 94V204Z" fill="#1d5560"/><path d="M136 92h48v112h-48z" fill="#0f3942"/>${stairs}${rooms}<path id="mark" d=""/>
-    <path d="M160-5L324 95L315 107L160 12L5 107L-4 95Z" fill="#dcebea"/>
-    <g id="person"><path d="M-10 0L-9-17Q-9-28 0-29Q9-28 9-17L10 0H3.5L1-11h-2L-3.500 0Z"/><path d="M-7-26Q-8-41 0-42Q8-41 7-26Q0-21-7-26Z"/><path class="eyes" d="M-4-33h3.200"/><path class="eyes" d="M1-33h3.200"/></g></svg>`;
-};
 /** The door the thief is most likely to try next: the Thief agent's guess, or code's. */
 const target = () => s.helper ? now() : s.target && s.done[s.target] !== "yes" ? s.target : codeTarget({...state(),jobs:ORDER});
 const THREAT = {phone:"The thief may try to open the phone next.",sim:() => `The thief may try ${my()} SIM next.`,bank:() => `The thief may try ${my()} bank next.`,email:() => `The thief may try ${my()} email next.`,apps:() => `The thief may try ${my()} other apps next.`};
@@ -326,7 +304,7 @@ const ABOUT = {ask1:["Phone type","phone"],ask2:["When it was taken","lock"],ask
 const SCREEN = {
   futures:() => `<h1 tabindex="-1">Two futures</h1><p>Loading\u2026</p>`,
   home:() => s.helper ? `<h1 tabindex="-1">Your family needs your help</h1><p>A phone was stolen. You have ${s.helper.length} ${s.helper.length > 1 ? "steps" : "step"} to do: ${s.helper.map(i => LABEL[i].toLowerCase()).join(", ")}.</p><div class="end"><button class="btn main" data-go="rescue">Start helping</button><p class="mute">We never ask for passwords, PINs or codes.</p></div>`
-    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Get help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button><div class="duo"><a class="btn two" href="/find.html">${icon("pin")}Find my phone</a><button class="btn two" data-help="">${icon("chat")}Ask the AI</button></div><p class="ai">Free, no account. If a step fails, two AI agents change your plan. One of them thinks like the thief.</p><button class="btn txt" data-start="practice">Just looking? Try a practice rescue</button></div></div>${beats()}`,
+    : `<div class="hero">${badLink ? `<div class="note" role="alert">This family link does not work. Ask your family to send it again.</div>` : ""}<h1 tabindex="-1">Phone stolen? Let\u2019s stop the thief.</h1><p>Get somewhere safe first. Do not follow the thief.</p><div class="end"><button class="btn main" data-start="real">My phone is stolen<small>Free help now, one step at a time</small></button><button class="btn two before" data-go="drill">I still have my phone<small>See if you are ready, in 1 minute</small></button></div><p class="ai">If a step fails, two AI agents change your plan. One of them thinks like the thief.</p><div class="also"><button data-start="practice">Practice rescue</button><a href="/find.html">Find my phone</a><button data-help="">Ask the AI</button></div></div>${beats()}`,
   drill:() => {
     const d = s.drill, id = d && nextQuestion(d);
     if (!id) return `<h1 tabindex="-1">Your phone was just stolen</h1><p>Not really. This is a drill, like a fire drill. Put your phone face down and do not touch it. If you are reading this on it, just pretend.</p><p>Six quick questions show where you would get stuck.</p>
@@ -517,7 +495,7 @@ function share(b) {
 }
 document.addEventListener("change", (e) => { if (e.target.id !== "place") return; s.place = e.target.value; save(); $("#where").innerHTML = whereHTML(); $("#place").focus({preventScroll:true}); });
 document.addEventListener("input", (e) => { if (e.target.id === "text") { s.text = e.target.value; save(); } });
-$(".pic").innerHTML = houseSVG();
+$(".pic").innerHTML = houseSVG({order:ORDER,label:LABEL,icon:ICON});
 if (helpLink || badLink) history.replaceState(null,"","#home");
 // A closed section prints nothing, so the browser's own print command needs the card open.
 addEventListener("beforeprint", () => { const p = $("#paper"); if (p) p.open = true; });
