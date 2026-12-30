@@ -298,9 +298,9 @@ describe("what the trusted person reads", () => {
 test("the page keeps its promises", () => {
   const page = readFileSync(new URL("../public/find.js", import.meta.url), "utf8"), map = readFileSync(new URL("../public/map.js", import.meta.url), "utf8"), csp = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).headers[0].headers[0].value;
   expect(page).not.toMatch(/localStorage|sessionStorage|document\.cookie|indexedDB|console\./);
-  for (const words of ["Give this place to the police. Never go after the thief.", "Beta: not yet tested on a real phone", "Use this only on your own phone", "How to stop", "OpenStreetMap"]) expect(page).toContain(words);
+  for (const words of ["Give this place to the police. Never go after the thief.", "Use this only on your own phone", "How to stop", "OpenStreetMap"]) expect(page).toContain(words);
   expect(map).toContain("https://tile.openstreetmap.org/"); expect(map).toContain('referrerPolicy = "origin"'); expect(map).toContain("openstreetmap.org/copyright");
-  expect(csp).toBe("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://tile.openstreetmap.org; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  expect(csp).toBe("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://tile.openstreetmap.org; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 });
 
 test("the family links on the page are links that the rescue can read", () => {

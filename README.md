@@ -31,7 +31,7 @@ Or tap **I still have my phone** and answer as if your own phone were gone. The 
 | Retries, the backup model and time limits | [web/understand.js](web/understand.js) |
 | The theft drill: questions, fixes and countries | [public/drill.js](public/drill.js) |
 | What we measured, with the bad results | [Reliability test](#reliability-test) |
-| What it cannot do | [Privacy limits](#privacy-limits) and [Find my phone, limits](#find-my-phone-beta-not-yet-tested-on-a-real-phone) |
+| What it cannot do | [Privacy limits](#privacy-limits) and [Find my phone, limits](#find-my-phone) |
 
 ## Run it yourself
 
@@ -173,7 +173,7 @@ Average loss with the usual order of steps (0 means nothing was lost, 100 means 
 
 After a change in `src`, run `npm run sim` to rebuild the browser files in `public/sim`. A test fails if they are old.
 
-### Find my phone (Beta: not yet tested on a real phone)
+### Find my phone
 
 The owner sets it up once, before a theft. If an Android phone is stolen, one or two people the owner trusts can see its last
 place on a map, open Google's page to lock it, and go straight to the next steps without any questions.

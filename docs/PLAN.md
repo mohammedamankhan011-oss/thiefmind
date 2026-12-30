@@ -100,7 +100,7 @@ seed and settings. The nine things in the simulation become five doors: "Other" 
 social media and saved passwords. The README explains how the example is chosen. The page cannot say what would happen in
 a real theft. It is hidden for family helpers.
 
-**Find my phone (Beta).** The README explains it for users. Why it is built this way:
+**Find my phone.** The README explains it for users. Why it is built this way:
 
 - It is a separate page, so an error in it cannot break the rescue. It saves nothing in the browser.
 - Each person has their own key pair. With one shared key, a new PIN for one person would need the other person's PIN.

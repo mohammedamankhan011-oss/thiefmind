@@ -5,7 +5,7 @@
 import { b64, fromPaper, linkAuth, makeLink, makePerson, openBox, openKey, openPlace, ownTracksConfig, ownTracksLink, ownerFrom, pinProof, random, readLink, toPaper, weakPin } from "./vault.js";
 
 export const POLL_MS = 15_000, OLD_SECONDS = 30 * 60;
-const WARNING = "Give this place to the police. Never go after the thief.", BETA = "Beta: not yet tested on a real phone";
+const WARNING = "Give this place to the police. Never go after the thief.";
 const APP = "https://play.google.com/store/apps/details?id=org.owntracks.android";
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const out = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>`;
@@ -74,7 +74,7 @@ function start() {
   function askPin(link, note = "") {
     show(`<h1>Where is the phone?</h1><p>Type the PIN that the owner of the phone told you. Without it, this page shows nothing.</p>
       ${pinField("pin", "6-digit PIN")}${msg}<button class="btn" data-open>Show the place</button>
-      <div class="note"><b>${WARNING}</b></div><p class="mute">No PIN yet? Then everything is normal. Keep this link for later. ${BETA}.</p><a class="btn txt" href="/">Start the rescue</a>`, (b) => busy(b, "Checking\u2026", open));
+      <div class="note"><b>${WARNING}</b></div><p class="mute">No PIN yet? Then everything is normal. Keep this link for later.</p><a class="btn txt" href="/">Start the rescue</a>`, (b) => busy(b, "Checking\u2026", open));
     tell(note);
     $("#pin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("[data-open]").click(); });
     async function open() {
@@ -155,7 +155,7 @@ function start() {
     });
   }
   async function intro() {
-    show(`<h1>Set up your Android phone</h1><p class="beta">${BETA}</p><p>Your Android phone sends its place through a free app, OwnTracks. One or two people you trust get a private link. They see nothing until you tell them a PIN. Then they see its last place, and can lock it on Google\u2019s page.</p>
+    show(`<h1>Set up your Android phone</h1><p>Your Android phone sends its place through a free app, OwnTracks. One or two people you trust get a private link. They see nothing until you tell them a PIN. Then they see its last place, and can lock it on Google\u2019s page.</p>
       <div class="note"><b>Use this only on your own phone.</b> The people you choose can see where you are when they have the PIN.</div>${msg}
       <button class="btn" data-make>Set it up</button><button class="btn two" data-key>I have an owner key</button>
       <section class="sect"><h2>What you should know</h2>${LIMITS}</section><section class="sect"><h2>How to stop</h2>${STOP}</section>`, (b) => ("make" in b.dataset ? make() : enter()));
@@ -238,7 +238,7 @@ function start() {
       ? `<p>Four small steps, one at a time. Do them on the phone you want to find.</p><button class="btn${got.got > 0 ? " two" : ""}" data-guide>Connect ${got.got > 0 ? "again" : "this phone"}</button>`
       : `<p>To connect a phone, or connect it again, make a new connection. The old connection then stops.</p><button class="btn two" data-new>Make a new connection</button>`);
     function draw(note = "") {
-      show(`<h1>Your phone and your people</h1><p class="beta">${BETA}</p><p id="status" class="fresh" role="status"></p>${msg}<p id="ok" class="note" role="status" hidden></p>
+      show(`<h1>Your phone and your people</h1><p id="status" class="fresh" role="status"></p>${msg}<p id="ok" class="note" role="status" hidden></p>
         <section class="sect"><h2>1. Send the links</h2><p>Send each person their own link. Do not send the PIN with it.</p><ul class="rows people">${people.map((p) => `<li><span>${esc(p.name)}</span><button data-share="${p.slot}" aria-label="Send the link to ${esc(p.name)}">Send link</button><button data-pin="${p.slot}" aria-label="Change the PIN of ${esc(p.name)}">Change PIN</button><button data-remove="${p.slot}" aria-label="Remove ${esc(p.name)}">Remove</button></li>`).join("") || "<li><span>Nobody yet.</span></li>"}</ul>${people.length < 2 ? `<button class="btn two" data-add>Add a person</button>` : ""}</section>
         <section class="sect"><h2>2. Connect your Android phone</h2>${connect()}</section>
         <section class="sect"><h2>3. Let them lock it too</h2><p>On this phone, open Settings, then Google, All services, Theft protection. Turn on <b>Remote Lock</b> and verify your phone number. Your phone needs a screen lock and Google\u2019s Find Hub turned on. After a theft, a person you trust can lock the screen with your phone number. If you add a security question, they need the answer too. Nobody can open it or change your screen lock this way.</p></section>
